@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
+import { WeatherDataService } from './services/weather-data.service';
 
 @Component({
   selector: 'app-root',
@@ -8,5 +9,16 @@ import { RouterOutlet } from '@angular/router';
   styleUrl: './app.component.css'
 })
 export class AppComponent {
-  title = 'MountWashingtonWeather';
+  title = 'Mount Washington Weather';
+
+  constructor(private weatherData: WeatherDataService,
+              private router: Router)
+  {
+    this.displayTemperatures();
+  }
+
+  async displayTemperatures(): Promise<void>
+  {
+    this.router.navigate(['/graph-data'])
+  }
 }
