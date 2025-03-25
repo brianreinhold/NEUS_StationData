@@ -3,6 +3,26 @@
 <head>
   <meta charset="utf-8">
   <title>MountWashingtonWeather</title>
+    <!-- For local running of this app by clicking on html file without using 'ng serve'
+       build first with: ng build --base-href MountWashingtonWeather --omit-dev
+       the base href element below needs to be deleted
+
+       Also, in Angular 19 the default angular.json file needs to changed in the following way:
+
+      "builder": "@angular-devkit/build-angular:application",
+      goes to
+      "builder": "@angular-devkit/build-angular:browser",
+
+      and
+      "browser": "src/main.ts",
+      goes to
+      "main": "src/main.ts",
+
+    In app.config.ts add the following (and the needed imports)
+    // This is for running app without ng serve
+      { provide: APP_BASE_HREF, useValue: '/' },
+      { provide: LocationStrategy, useClass: HashLocationStrategy }]
+      -->
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
