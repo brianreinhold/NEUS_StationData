@@ -1,0 +1,45 @@
+
+<!-- <form class="standardform-field" *ngIf="weatherDataService.hourlyData.length === 0">
+  <label class="label_t">Select weather data file: MWOBS Hourly temp_wind_PW 1935_2025.csv</label>
+  <input type="file" (change)="onFileSelected($event)" class="input_t"/>
+</form> -->
+
+<div class="custom-file-upload" *ngIf="weatherDataService.hourlyData.length === 0">
+  <label for="fileInput" class="custom-label" >Load weather data file: MWOBS Hourly temp_wind_PW 1935_2025.csv</label>
+  <button class="custom-button" (click)="triggerFileInput()">Load File</button>
+  <span class="file-name">No file chosen</span>
+  <input id="fileInput" type="file" (change)="onFileSelected($event)" class="hidden-input" />
+</div>
+
+<h2 *ngIf="weatherDataService.hourlyData.length > 0" class="header-two">Hourlies from {{weatherDataService.hourlyData[startIndex].date}} to {{weatherDataService.hourlyData[endIndex].date}}</h2>
+<div class="slider-container" *ngIf="weatherDataService.hourlyData.length > 0">
+  <span *ngIf="weatherDataService.hourlyData.length > 0">
+    <button class="move" (click)="moveInData('pageleft')">&#9664; page</button>
+    <button class="move" (click)="moveInData('dayleft')">&#9664; day</button>
+    <button class="move" (click)="moveInData('hrleft')">&#9664; hr</button>
+    <label class='custom-label' for="startIndex">&nbsp;Start Date: {{weatherDataService.hourlyData[startIndex].date}}&nbsp;</label>
+    <button class="move" (click)="moveInData('hrright')">&#9654; hr</button>
+    <button class="move" (click)="moveInData('dayright')">&#9654; day</button>
+    <button class="move" (click)="moveInData('pageright')">&#9654; page</button>
+    <select class="dropdown" (change)="onDropdownChange($event)">
+      <option *ngFor="let option of options" [value]="option.value">
+        {{ option.label }}
+      </option>
+    </select>
+  </span>
+  <input
+    id="startIndex"
+    type="range"
+    min="0"
+    [max]="weatherDataService.hourlyData.length"
+    [(ngModel)]="startIndex"
+    (input)="onStartIndexChange($event)"
+    class="slider"
+  />
+</div>
+
+<div id="chartContainer" class="data-chart" *ngIf="weatherDataService.hourlyData.length > 0">
+  <ag-charts [options]="chartOptions">
+  </ag-charts>
+</div>
+

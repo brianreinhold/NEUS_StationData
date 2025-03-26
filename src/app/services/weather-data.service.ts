@@ -1,0 +1,349 @@
+import { Injectable } from '@angular/core';
+
+export enum WindDirection
+{
+  West = 'W',
+  WestSouthWest = 'WSW',
+  SouthWest = 'SW',
+  SouthSouthWest = 'SSW',
+  South = 'S',
+  SouthSouthEast = 'SSE',
+  SouthEast = 'SE',
+  EastSouthEast = 'ESE',
+  East = 'E',
+  EastNorthEast = 'ENE',
+  NorthEast = 'NE',
+  NorthNorthEast = 'NNE',
+  North = 'N',
+  NorthNorthWest = 'NNW',
+  NorthWest = 'NW',
+  WestNorthWest = 'WNW',
+  Calm = 'DI',
+  Unknown = 'UNK'
+}
+
+export enum WeatherType
+{
+  Snow = 'S',
+  SnowShowers = 'SW',
+  SnowPellets = 'SP',
+  SnowPelletShowers = 'SPW',
+  SnowGrains = 'SG',
+  Fog = 'F',
+  GroundFog = 'GF',
+  BlowingSnow = 'BS',
+  Rain = 'R',
+  RainShowers = 'RW',
+  FreezingRain = 'ZR',
+  Thunder = 'T',
+  Drizzle = 'L',
+  FreezingDrizzle = 'ZL',
+  IcePellets = 'IP',
+  IcePelletShowers = 'IPW',
+  Haze = 'H',
+  Smoke = 'K',
+  Nothing = 'NULL',
+  Unknown = 'Unknown'
+}
+
+export interface HourlyData
+{
+  date: string;
+  temperature: number;
+  windDirection: WindDirection;
+  windSpeed: number;
+  weather: WeatherType[];
+}
+
+export interface Point
+{
+  x: number; // Height (in feet)
+  y: number; // Temperature (in degrees)
+}
+
+export interface SplineCoefficients 
+{
+  a: number[]; // Coefficient for constant terms
+  b: number[]; // Coefficient for linear terms
+  c: number[]; // Coefficient for quadratic terms
+  d: number[]; // Coefficient for cubic terms
+}
+
+
+@Injectable({
+  providedIn: 'root'
+})
+export class WeatherDataService {
+
+  hourlyData: HourlyData[] = [];
+  weatherData: HourlyData[] = [];
+  seasonalData90: HourlyData[] = [];
+  seasonalData90Offset: HourlyData[] = [];
+
+  seaseasonalData90Done: boolean = false;
+
+  constructor() 
+  { 
+    for (let i: number = 0; i < 365; i++)
+    {
+      let seasonalDataDay: HourlyData = 
+      {
+        date: '',
+        temperature: 0,
+        windDirection: WindDirection.West,
+        windSpeed: 0,
+        weather: []
+      }
+      this.seasonalData90.push(seasonalDataDay);
+    }
+  }
+
+  async loadCSVFileFromUserSelection(file: File): Promise<void> 
+  {
+    try 
+    {
+      const reader = new FileReader();
+  
+      const csvData = await this.readFileAsText(file); // Wait for the file to be read
+      const rows = csvData.split('\n');
+        
+      rows.forEach((row, index) => 
+      {
+        if (index > 0 && row.length > 0) 
+        { // index > 0 to skip header row; row.length > 0 to ignore empty rows
+          const columns = row.split(',');
+          const data: HourlyData = 
+          {
+            date: columns[0],
+            temperature: Number(columns[1]),
+            windDirection: this.getWindDirection(columns[2]),
+            windSpeed: Number(columns[3]),
+            weather: this.getWeatherTypes(columns[4]),
+          };
+          this.hourlyData.push(data);
+        }
+      });
+  
+      console.log(`Weather Data Loaded. ${this.hourlyData.length} hourlies loaded.`);
+
+  
+      reader.onerror = (error) => 
+      {
+        console.error('Error reading file:', error);
+      };
+  
+      reader.readAsText(file);
+    } 
+    catch (error) 
+    {
+      console.error('Error loading CSV file:', error);
+    }
+  }
+
+  private readFileAsText(file: File): Promise<string> 
+  {
+    return new Promise((resolve, reject) => 
+    {
+      const reader = new FileReader();
+  
+      reader.onload = (event: ProgressEvent<FileReader>) => 
+      {
+        const result = event.target?.result as string;
+        if (result) 
+        {
+          resolve(result); // Resolve with file content
+        } 
+        else 
+        {
+          reject(new Error('Failed to read file.'));
+        }
+      };
+  
+      reader.onerror = (error) => 
+      {
+        reject(error); // Reject on error
+      };
+  
+      reader.readAsText(file);
+    });
+  }
+    
+  getWindDirection(windDirection: string): WindDirection
+  {
+    const windDirectionMap: { [key: string]: WindDirection } = {
+      'N': WindDirection.North,
+      'S': WindDirection.South,
+      'E': WindDirection.East,
+      'W': WindDirection.West,
+      'NE': WindDirection.NorthEast,
+      'NW': WindDirection.NorthWest,
+      'SE': WindDirection.SouthEast,
+      'SW': WindDirection.SouthWest,
+      'DI': WindDirection.Calm,
+      'NNE': WindDirection.NorthNorthEast,
+      'NNW': WindDirection.NorthNorthWest,
+      'SSE': WindDirection.SouthSouthEast,
+      'SSW': WindDirection.SouthSouthWest,
+      'ENE': WindDirection.EastNorthEast,
+      'WNW': WindDirection.WestNorthWest,
+      'ESE': WindDirection.EastSouthEast,
+      'WSW': WindDirection.WestSouthWest
+    };
+    return windDirectionMap[windDirection] ?? WindDirection.Unknown; // ?? nullish coalescing operator: used to return the right-hand value only if theleft-hand value is null or undefined
+  }
+
+  getWeatherTypes(weatherTypes: string | undefined): WeatherType[]
+  {
+    let weather: WeatherType[] = [];
+    if (weatherTypes === undefined)
+    {
+      weather.push(WeatherType.Unknown); // This returns the length of the array so I need a separate line
+      return weather;
+    }
+    //console.log("Weather types: " + weatherTypes);
+
+    weatherTypes = weatherTypes.replace('\r', '');
+    let types: string[] = weatherTypes.split(' ');
+
+    for (let type of types)
+    {
+      const weatherTypeMap: { [key: string]: WeatherType } = {
+        'BS': WeatherType.BlowingSnow,
+        'S': WeatherType.Snow,
+        'F': WeatherType.Fog,
+        'GF': WeatherType.GroundFog,
+        'L': WeatherType.Drizzle,
+        'ZL': WeatherType.FreezingDrizzle,
+        'ZR': WeatherType.FreezingRain,
+        'H': WeatherType.Haze,
+        'SW': WeatherType.SnowShowers,
+        'IPW': WeatherType.IcePelletShowers,
+        'IP': WeatherType.IcePellets,
+        'NULL': WeatherType.Nothing,
+        'R': WeatherType.Rain,
+        'RW': WeatherType.RainShowers,
+        'K': WeatherType.Smoke,
+        'SG': WeatherType.SnowGrains,
+        'SPW': WeatherType.SnowPelletShowers,
+        'SP': WeatherType.SnowPellets,
+        'T': WeatherType.Thunder
+      };
+      weather.push(weatherTypeMap[type] ?? WeatherType.Unknown)
+    }
+    return weather;
+  }
+
+  computeSplineCoefficients(points: Point[]): SplineCoefficients 
+  {
+    const n: number = points.length - 1;
+    const h: number[] = new Array(n);
+    const alpha: number[] = new Array(n);
+    const l: number[] = new Array(n + 1);
+    const mu: number[] = new Array(n + 1);
+    const z: number[] = new Array(n + 1);
+    const a: number[] = points.map((p) => p.y);
+    const b: number[] = new Array(n);
+    const c: number[] = new Array(n + 1).fill(0);
+    const d: number[] = new Array(n);
+
+    for (let i = 0; i < n; i++) 
+    {
+      h[i] = points[i + 1].x - points[i].x;
+    }
+
+    for (let i = 1; i < n; i++) 
+    {
+      alpha[i] = (3 * (a[i + 1] - a[i])) / h[i] - (3 * (a[i] - a[i - 1])) / h[i - 1];
+    }
+
+    l[0] = 1;
+    mu[0] = 0;
+    z[0] = 0;
+
+    for (let i = 1; i < n; i++) 
+    {
+      l[i] = 2 * (points[i + 1].x - points[i - 1].x) - h[i - 1] * mu[i - 1];
+      mu[i] = h[i] / l[i];
+      z[i] = (alpha[i] - h[i - 1] * z[i - 1]) / l[i];
+    }
+
+    l[n] = 1;
+    z[n] = 0;
+    c[n] = 0;
+
+    for (let j = n - 1; j >= 0; j--) 
+    {
+      c[j] = z[j] - mu[j] * c[j + 1];
+      b[j] =
+        (a[j + 1] - a[j]) / h[j] -
+        (h[j] * (c[j + 1] + 2 * c[j])) / 3;
+      d[j] = (c[j + 1] - c[j]) / (3 * h[j]);
+    }
+
+    return { a, b, c, d }; // This will return an object with these properties and values
+  }
+
+  // Method to interpolate a value
+  interpolate( x: number, points: Point[], coeffs: SplineCoefficients): number 
+  {
+    const { a, b, c, d } = coeffs;
+    let i = points.findIndex((p, idx) => x >= p.x && x < points[idx + 1]?.x );
+    if (i === -1) i = points.length - 2; // Clamp to the last interval
+
+    const dx = x - points[i].x;
+    return ( a[i] + b[i] * dx +  c[i] * dx ** 2 +  d[i] * dx ** 3 );
+  }
+
+  compute90YearSeasonalCycle(): void
+  {
+    if (this.seaseasonalData90Done) return;  // Already computed!
+    // There are 8760 hrs in a year and 8784 hrs in a leap year
+    // A leap year is given by a year where mod(year, 4) = 0 (the year is evenly divisible by 4)
+    if (this.hourlyData.length === 0) return;   // Data file has not yet been loaded
+
+    let seriesIndex: number = 0;
+    let year: number = 1935;  // First year of data
+    let dayIndex: number = 0; // First day of the year
+  
+    //while( seriesIndex < this.hourlyData.length)
+    //{
+      for ( let m: number = 0; m < 90; m++)
+      {
+        //console.log("Doing year " + m);
+        let isLeapYear: boolean = (year % 4) === 0 ? true : false;
+        for (dayIndex = 0; dayIndex < 365; dayIndex++)
+        {
+          let sum_over_hrs_per_day: number = 0;
+          for ( let j: number  = 0; j < 24; j++)
+          {
+            if (isNaN( this.hourlyData[seriesIndex].temperature)) 
+            {
+              seriesIndex = seriesIndex + 1;
+              continue;
+            }
+            //console.log("Recorded temperature: " + this.hourlyData[seriesIndex].temperature);
+            sum_over_hrs_per_day = sum_over_hrs_per_day + this.hourlyData[seriesIndex].temperature;
+            seriesIndex = seriesIndex + 1;
+          }
+          this.seasonalData90[dayIndex].date = String(dayIndex);
+          this.seasonalData90[dayIndex].temperature = this.seasonalData90[dayIndex].temperature + sum_over_hrs_per_day;
+          //console.log('sum_over_hrs_per_day for day ' + dayIndex + ": " + sum_over_hrs_per_day + ' ' + this.seasonalData90[dayIndex]);
+        }
+        if (isLeapYear) // If a leap year skip the last day of the year
+        {
+          seriesIndex = seriesIndex + 24;
+        }
+        year = year + 1;
+      }
+    //}
+    // Computing the average
+    for (dayIndex = 0; dayIndex < 365; dayIndex++)
+    {
+      this.seasonalData90[dayIndex].temperature = this.seasonalData90[dayIndex].temperature / 2160;
+      console.log("Average temperature for day " + this.seasonalData90[dayIndex].date + ": " + this.seasonalData90[dayIndex].temperature);
+    }
+    this.seaseasonalData90Done = true;
+  }
+}
+
+
