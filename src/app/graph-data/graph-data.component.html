@@ -11,17 +11,19 @@
   <input id="fileInput" type="file" (change)="onFileSelected($event)" class="hidden-input" />
 </div>
 
-<h2 *ngIf="weatherDataService.hourlyData.length > 0" class="header-two">Hourlies from {{weatherDataService.hourlyData[startIndex].date}} to {{weatherDataService.hourlyData[endIndex].date}}</h2>
+<h2 *ngIf="weatherDataService.hourlyData.length > 0 && dataType !== 'plot90cycle'" class="header-two">Hourlies from {{getDate(startIndex)}} to {{getDate(endIndex)}}</h2>
+<h2 *ngIf="weatherDataService.hourlyData.length > 0 && dataType === 'plot90cycle'" class="header-two">Days from {{getDate(startIndex)}} to {{getDate(endIndex)}}</h2>
 <div class="slider-container" *ngIf="weatherDataService.hourlyData.length > 0">
   <span *ngIf="weatherDataService.hourlyData.length > 0">
-    <button class="move" (click)="moveInData('pageleft')">&#9664; page</button>
-    <button class="move" (click)="moveInData('dayleft')">&#9664; day</button>
-    <button class="move" (click)="moveInData('hrleft')">&#9664; hr</button>
-    <label class='custom-label' for="startIndex">&nbsp;Start Date: {{weatherDataService.hourlyData[startIndex].date}}&nbsp;</label>
-    <button class="move" (click)="moveInData('hrright')">&#9654; hr</button>
-    <button class="move" (click)="moveInData('dayright')">&#9654; day</button>
-    <button class="move" (click)="moveInData('pageright')">&#9654; page</button>
-    <select class="dropdown" (change)="onDropdownChange($event)">
+    <input  type="number" [(ngModel)]="hrs" class="custom-button" (change)="onPageSizeUpdate($event)"/>
+    <button class="move" (click)="moveInData('pageleft')">&#9664; {{getPage()}}</button>
+    <button class="move" (click)="moveInData('dayleft')">&#9664; {{getDay()}}</button>
+    <button class="move" (click)="moveInData('hrleft')">&#9664; {{getHr()}}</button>
+    <label class='custom-label' for="startIndex">&nbsp;Start Date: {{getDate(startIndex)}}&nbsp;</label>
+    <button class="move" (click)="moveInData('hrright')">&#9654; {{getHr()}}</button>
+    <button class="move" (click)="moveInData('dayright')">&#9654; {{getDay()}}</button>
+    <button class="move" (click)="moveInData('pageright')">&#9654; {{getPage()}}</button>
+    <select class="dropdown" (change)="onDropdownChange($event)" [(ngModel)]="dataType">
       <option *ngFor="let option of options" [value]="option.value">
         {{ option.label }}
       </option>
@@ -31,7 +33,7 @@
     id="startIndex"
     type="range"
     min="0"
-    [max]="weatherDataService.hourlyData.length"
+    [max]="getMaxDataPoints()"
     [(ngModel)]="startIndex"
     (input)="onStartIndexChange($event)"
     class="slider"

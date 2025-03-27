@@ -117,7 +117,7 @@ export class WeatherDataService {
             date: columns[0],
             temperature: Number(columns[1]),
             windDirection: this.getWindDirection(columns[2]),
-            windSpeed: Number(columns[3]),
+            windSpeed: (columns[3] !== 'NULL') ? Number(columns[3]) : 0,
             weather: this.getWeatherTypes(columns[4]),
           };
           this.hourlyData.push(data);
@@ -309,24 +309,29 @@ export class WeatherDataService {
     //{
       for ( let m: number = 0; m < 90; m++)
       {
-        //console.log("Doing year " + m);
+        // Diagnostic to check that everything is still in sync  - gotta handle leap years and missing data
+        //console.log("Doing year " + m + " Start date: " + this.hourlyData[seriesIndex].date);
         let isLeapYear: boolean = (year % 4) === 0 ? true : false;
         for (dayIndex = 0; dayIndex < 365; dayIndex++)
         {
-          let sum_over_hrs_per_day: number = 0;
+          let sum_over_hrs_per_day_temp: number = 0;
+          let sum_over_hrs_per_day_wind: number = 0;
           for ( let j: number  = 0; j < 24; j++)
           {
             if (isNaN( this.hourlyData[seriesIndex].temperature)) 
             {
+              sum_over_hrs_per_day_wind = sum_over_hrs_per_day_wind + this.hourlyData[seriesIndex].windSpeed;
               seriesIndex = seriesIndex + 1;
               continue;
             }
             //console.log("Recorded temperature: " + this.hourlyData[seriesIndex].temperature);
-            sum_over_hrs_per_day = sum_over_hrs_per_day + this.hourlyData[seriesIndex].temperature;
+            sum_over_hrs_per_day_temp = sum_over_hrs_per_day_temp + this.hourlyData[seriesIndex].temperature;
+            sum_over_hrs_per_day_wind = sum_over_hrs_per_day_wind + this.hourlyData[seriesIndex].windSpeed;
             seriesIndex = seriesIndex + 1;
           }
-          this.seasonalData90[dayIndex].date = String(dayIndex);
-          this.seasonalData90[dayIndex].temperature = this.seasonalData90[dayIndex].temperature + sum_over_hrs_per_day;
+          this.seasonalData90[dayIndex].date = String(dayIndex + 1);
+          this.seasonalData90[dayIndex].temperature = this.seasonalData90[dayIndex].temperature + sum_over_hrs_per_day_temp;
+          this.seasonalData90[dayIndex].windSpeed = this.seasonalData90[dayIndex].windSpeed + sum_over_hrs_per_day_wind;
           //console.log('sum_over_hrs_per_day for day ' + dayIndex + ": " + sum_over_hrs_per_day + ' ' + this.seasonalData90[dayIndex]);
         }
         if (isLeapYear) // If a leap year skip the last day of the year
@@ -337,13 +342,51 @@ export class WeatherDataService {
       }
     //}
     // Computing the average
+    let tempArray: number[] = [];
+    let windArray: number[] = [];
     for (dayIndex = 0; dayIndex < 365; dayIndex++)
     {
       this.seasonalData90[dayIndex].temperature = this.seasonalData90[dayIndex].temperature / 2160;
-      console.log("Average temperature for day " + this.seasonalData90[dayIndex].date + ": " + this.seasonalData90[dayIndex].temperature);
+      this.seasonalData90[dayIndex].windSpeed = this.seasonalData90[dayIndex].windSpeed / 2160;
+      tempArray.push(this.seasonalData90[dayIndex].temperature);
+      windArray.push(this.seasonalData90[dayIndex].windSpeed);
+      //console.log("Average temperature for day " + this.seasonalData90[dayIndex].date + ": " + this.seasonalData90[dayIndex].temperature);
+    }
+    tempArray = this.periodicRunningAverage(tempArray, 365, 20);
+    windArray = this.periodicRunningAverage(windArray, 365, 30);
+    for (dayIndex = 0; dayIndex < 365; dayIndex++)
+    {
+      this.seasonalData90[dayIndex].temperature = tempArray[dayIndex];
+      this.seasonalData90[dayIndex].windSpeed = windArray[dayIndex];
     }
     this.seaseasonalData90Done = true;
+    console.log("Seasonal cycle computed");
+  }
+
+  periodicRunningAverage(data: number[], period: number, windowSize: number): number[] 
+  {
+    const smoothedData: number[] = [];
+    const halfWindow: number = Math.floor(windowSize / 2);
+    const dataLength: number = data.length;
+
+    for (let i = 0; i < dataLength; i++) 
+    {
+      let sum: number = 0;
+      let count: number = 0;
+
+      for (let offset = -halfWindow; offset <= halfWindow; offset++) 
+      {
+        const index: number = (i + offset + dataLength) % dataLength; // Wrap around
+        sum += data[index];
+        count++;
+      }
+
+      smoothedData.push(sum / count);
+    }
+
+    return smoothedData;
   }
 }
+
 
 
