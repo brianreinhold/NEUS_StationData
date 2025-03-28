@@ -1,0 +1,28 @@
+<section class="page">
+ 
+<!--     <h2 class="header-two">Deviations from {{startIndex}} to {{endIndex}}</h2>
+    <div class="slider-container" *ngIf="weatherDataService.hourlyData.length > 0">
+      <span *ngIf="weatherDataService.hourlyData.length > 0">
+        <input type="number" [(ngModel)]="hrs" class="custom-button" (change)="onPageSizeUpdate($event)" />
+        <button class="move" (click)="moveInData('pageleft')">&#9664; {{getPage()}}</button>
+        <button class="move" (click)="moveInData('dayleft')">&#9664; {{getDay()}}</button>
+        <button class="move" (click)="moveInData('hrleft')">&#9664; {{getHr()}}</button>
+        <label class='custom-label' for="startIndex">&nbsp;Start Date: {{getDate(startIndex)}}&nbsp;</label>
+        <button class="move" (click)="moveInData('hrright')">&#9654; {{getHr()}}</button>
+        <button class="move" (click)="moveInData('dayright')">&#9654; {{getDay()}}</button>
+        <button class="move" (click)="moveInData('pageright')">&#9654; {{getPage()}}</button>
+        <select class="custom-button" (change)="onDropdownChange($event)" [(ngModel)]="dataType">
+          <option *ngFor="let option of options" [value]="option.value">
+            {{ option.label }}
+          </option>
+        </select>
+      </span>
+      <input id="startIndex" type="range" min="0" [max]="getMaxDataPoints()" [(ngModel)]="startIndex"
+        (input)="onStartIndexChange($event)" class="slider" />
+    </div> -->
+  
+    <div id="chartContainer" class="data-chart" >
+      <ag-charts [options]="chartOptions">
+      </ag-charts>
+    </div>
+  </section>

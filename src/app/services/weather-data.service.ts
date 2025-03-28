@@ -57,8 +57,8 @@ export interface HourlyData
 
 export interface Point
 {
-  x: number; // Height (in feet)
-  y: number; // Temperature (in degrees)
+  x: number; // whatever is being plotted on x
+  y: number; // whatever is being plotted on y
 }
 
 export interface SplineCoefficients 
@@ -68,6 +68,8 @@ export interface SplineCoefficients
   c: number[]; // Coefficient for quadratic terms
   d: number[]; // Coefficient for cubic terms
 }
+
+export const daysToStartOfMonth: number[] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
 
 
 @Injectable({
@@ -79,11 +81,12 @@ export class WeatherDataService {
   weatherData: HourlyData[] = [];
   seasonalData90: HourlyData[] = [];
   seasonalData90Offset: HourlyData[] = [];
-
   seaseasonalData90Done: boolean = false;
 
+  deviations: Point[] = [];  // -3, -2, -1, 0, 1, 2, 3  Note the center value!
+
   constructor() 
-  { 
+  {
     for (let i: number = 0; i < 365; i++)
     {
       let seasonalDataDay: HourlyData = 
@@ -385,6 +388,60 @@ export class WeatherDataService {
     }
 
     return smoothedData;
+  }
+
+  getDeviations(startIndex: number, numberOfHours: number): number
+  {
+    if (!this.seaseasonalData90Done) return 0;
+    if (startIndex >= this.hourlyData.length) return 0;
+    if (startIndex + numberOfHours >= this.hourlyData.length)
+    {
+      numberOfHours = this.hourlyData.length - startIndex;
+    }
+    // Clear deviations array
+    this.deviations = [];
+    const numberOfPoints = 200; // Desired number of DataPoint objects
+    const minValue = -100; // Starting value for the x-axis
+    
+    // Create and initialize the array
+    // this.deviations = Array(numberOfPoints).fill(null).map((_, x) => ({
+    //   x: minValue + x, // x-axis value (starts at minValue and increments by 1)
+    //   y: 0, 
+    // }));
+
+    this.deviations = Array(numberOfPoints).fill(null);
+    // This initialization approach is much easier to understand than the map above!
+    for (let x = 0; x < numberOfPoints; x++)
+    {
+      this.deviations[x] = { x: minValue + x, y: 0 };
+    }
+    let missing: number = 0;
+    // compute anomaly
+    for (let i = 0; i < numberOfHours; i++)
+    {
+      let index: number = i + startIndex;
+      const dateStrs: string[] = this.hourlyData[index].date.split('/');
+      //console.log("Date strings: " + dateStrs);
+      const day: number = Number(dateStrs[1]);
+      const month: number = Number(dateStrs[0]);
+      const dayOfYear: number = day + daysToStartOfMonth[month - 1] - 1;
+      let anomaly: number = this.hourlyData[index].temperature - this.seasonalData90[dayOfYear].temperature;
+      if (isNaN(anomaly))
+      {
+        console.log("Anomaly is NaN at index: " + index + " Likey missing data");
+        missing = missing + 1;
+        continue;
+      }
+      anomaly = Math.floor(anomaly) + 100;
+      if (anomaly > 199 || anomaly < 0)
+      {
+        console.log("Out of bounds. Anomaly has value: " + anomaly);
+        continue;
+      }
+      this.deviations[anomaly].y = this.deviations[anomaly].y + 1;
+    }
+    console.log("There were " + missing + " missing observations in the sample")
+    return numberOfHours;
   }
 }
 

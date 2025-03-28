@@ -1,15 +1,17 @@
 import { Component, Inject, HostListener, AfterViewInit, ChangeDetectorRef } from '@angular/core';
 import { AgChartsModule } from 'ag-charts-angular';
-import { AgAxisLabelFormatterParams, AgBarSeriesOptions, AgBarSeriesTooltipRendererParams, AgCartesianChartOptions, AgChartOptions, AgLineSeriesOptions, AgSeriesTooltipRendererParams, AgTooltipRendererResult} from 'ag-charts-community';
-import { HourlyData, WeatherDataService } from '../services/weather-data.service';
+import { AgAxisLabelFormatterParams, AgBarSeriesOptions, AgBarSeriesTooltipRendererParams, AgCartesianChartOptions, 
+          AgLineSeriesOptions, AgTooltipRendererResult} from 'ag-charts-community';
+import { HourlyData, WeatherDataService, daysToStartOfMonth } from '../services/weather-data.service';
 
 import { CommonModule, DOCUMENT, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 
 const RAW_DATA: string = 'rawData';
 const REMOVE_90_YEAR_SEASONAL_CYCLE: string = 'remove90cycle';
 const PLOT_90_YEAR_SEASONAL_CYCLE: string = 'plot90cycle';
-const daysToStartOfMonth: number[] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+const PLOT_DEVIATIONS: string = 'plotDeviations'
 
 @Component({
   selector: 'app-graph-data',
@@ -25,8 +27,8 @@ export class GraphDataComponent implements AfterViewInit{
 
   // Assume these are provided by the user dynamically
   startIndex: number = 0; // Default starting index
-  endIndex: number = 144;  // Default ending index
-  hrs: number = 144;
+  endIndex: number = 720;  // Default ending index
+  hrs: number = 720;  // 30 days
   offset: number = 32;
   
   // Has to appear before the getItemColor in the series definition
@@ -78,11 +80,13 @@ export class GraphDataComponent implements AfterViewInit{
     { value: RAW_DATA, label: 'Raw data' },
     { value: REMOVE_90_YEAR_SEASONAL_CYCLE, label: 'Remove 90-year seasonal cycle' },
     { value: PLOT_90_YEAR_SEASONAL_CYCLE, label: 'Plot 90-year seasonal cycle' },
+    { value: PLOT_DEVIATIONS, label: 'Plot distributions of anomalies' },
   ];
 
   dataType: string = RAW_DATA;  // Default data type is raw data
 
   constructor(@Inject(DOCUMENT) private document: Document,
+              private router: Router,
               private cdr: ChangeDetectorRef, 
               public weatherDataService: WeatherDataService)
   {
@@ -280,6 +284,12 @@ export class GraphDataComponent implements AfterViewInit{
     if (selectedValue) 
     {
       console.log('Selected value:', selectedValue);
+      if (selectedValue === PLOT_DEVIATIONS)
+      {
+        this.weatherDataService.compute90YearSeasonalCycle();
+        this.router.navigate(['/graph-deviations'])
+        return;
+      }
       //if (this.dataType === selectedValue) return;  // Nothing to do. Already selected
       this.dataType = selectedValue;
       this.setOffset();
