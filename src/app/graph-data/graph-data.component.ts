@@ -54,7 +54,10 @@ export class GraphDataComponent implements AfterViewInit{
       renderer: (params: AgBarSeriesTooltipRendererParams<any>): string | AgTooltipRendererResult => {
         //console.log(params);
         const value: number = params.datum[params.yKey];
-        return value === 0 && this.dataType !== REMOVE_90_YEAR_SEASONAL_CYCLE ? 'Temperature: 32 °F' : `Temperature: ${value + this.offset} °F`;
+        const temp: string = 
+          (value === 0 && this.dataType !== REMOVE_90_YEAR_SEASONAL_CYCLE) ? 'Temperature: 32 °F' : `Temperature: ${value + this.offset} °F`;
+        const dateValue: string = "Date: " + params.datum[params.xKey];
+        return `<br>&nbsp;&nbsp;${dateValue}&nbsp;&nbsp;<br>&nbsp;&nbsp;${temp}&nbsp;&nbsp;<br>&nbsp;`;
       },
     },
   };
@@ -160,6 +163,10 @@ export class GraphDataComponent implements AfterViewInit{
       legend: 
       {
         enabled: true,
+      },
+      background: 
+      {
+        fill: 'transparent'
       },
       data: newData, // Use the new dataset dynamically
       series: [this.barSeries, this.windSeries],
