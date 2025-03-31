@@ -94,7 +94,7 @@ export class GraphDataComponent implements AfterViewInit{
 
   ngAfterViewInit(): void 
   { 
-    //this.displayData();
+    if (this.weatherDataService.hourlyData.length > 0) this.displayData();
   }
 
   triggerFileInput() 

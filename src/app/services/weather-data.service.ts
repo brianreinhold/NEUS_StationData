@@ -59,6 +59,7 @@ export interface Point
 {
   x: number; // whatever is being plotted on x
   y: number; // whatever is being plotted on y
+  [key: string]: number | undefined; // For graphing nightmares
 }
 
 export interface SplineCoefficients 
@@ -69,6 +70,11 @@ export interface SplineCoefficients
   d: number[]; // Coefficient for cubic terms
 }
 
+
+// Winter: Dec 20 - Mar 22  92
+// Spring: Mar 23 - Jun 6   
+// Summer: Jun 7 - Sept 7   92
+// Fall: Sept 8 - Dec 19
 export const daysToStartOfMonth: number[] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
 
 
@@ -82,8 +88,11 @@ export class WeatherDataService {
   seasonalData90: HourlyData[] = [];
   seasonalData90Offset: HourlyData[] = [];
   seaseasonalData90Done: boolean = false;
+  deviationRange: number = 70;
 
-  deviations: Point[] = [];  // -3, -2, -1, 0, 1, 2, 3  Note the center value!
+  deviations: Point[][] = Array.from({ length: 10 }, () => []);  
+  // The first [] indexes the array of Point objects. The second [] addresses a given Point object
+  // There will be  an odd number of Point objects giving the deviations: -3, -2, -1, 0, 1, 2, 3  Note the center value!
 
   constructor() 
   {
@@ -390,18 +399,44 @@ export class WeatherDataService {
     return smoothedData;
   }
 
-  getDeviations(startIndex: number, numberOfHours: number): number
+  getIndexFromDate(date: string): number
+  {
+    const dateStrs: string[] = date.split('/');
+    const day: number = Number(dateStrs[1]) - 1;
+    const month: number = Number(dateStrs[0]) - 1;
+    const year: number = Number(dateStrs[2].substring(0, 4));
+    const numberOfLeapYears: number = (year - 1932) >> 2;
+    let index: number = ((year - 1935) * 365 + daysToStartOfMonth[month] + day + numberOfLeapYears) * 24;
+    console.log(index);
+    while(true)
+    {
+      let date2: string = this.hourlyData[index].date;
+      console.log(date2);
+      const dateStrs2: string[] = date2.split('/');
+      const day2: number = Number(dateStrs2[1]) - 1;
+      const month2: number = Number(dateStrs2[0]) - 1;
+      const year2: number = Number(dateStrs2[2].substring(0, 4));
+      if (day2 === day && month2 === month && year2 === year)
+      {
+        return index;
+      }
+      index = index + 24;
+    }
+  }
+
+  getDeviations(startIndex: number, numberOfHours: number, arrayIndex: number): number
   {
     if (!this.seaseasonalData90Done) return 0;
+    if (this.deviations[arrayIndex].length > 0) return 0; // Already done
     if (startIndex >= this.hourlyData.length) return 0;
     if (startIndex + numberOfHours >= this.hourlyData.length)
     {
       numberOfHours = this.hourlyData.length - startIndex;
     }
     // Clear deviations array
-    this.deviations = [];
-    const numberOfPoints = 200; // Desired number of DataPoint objects
-    const minValue = -100; // Starting value for the x-axis
+    this.deviations[arrayIndex] = [];
+    const numberOfPoints = this.deviationRange + this.deviationRange + 1; // Desired number of DataPoint objects
+    const minValue = -this.deviationRange; // Starting value for the x-axis
     
     // Create and initialize the array
     // this.deviations = Array(numberOfPoints).fill(null).map((_, x) => ({
@@ -409,11 +444,11 @@ export class WeatherDataService {
     //   y: 0, 
     // }));
 
-    this.deviations = Array(numberOfPoints).fill(null);
+    this.deviations[arrayIndex] = Array(numberOfPoints).fill(null);
     // This initialization approach is much easier to understand than the map above!
     for (let x = 0; x < numberOfPoints; x++)
     {
-      this.deviations[x] = { x: minValue + x, y: 0 };
+      this.deviations[arrayIndex][x] = { x: minValue + x, y: 0 }
     }
     let missing: number = 0;
     // compute anomaly
@@ -422,25 +457,29 @@ export class WeatherDataService {
       let index: number = i + startIndex;
       const dateStrs: string[] = this.hourlyData[index].date.split('/');
       //console.log("Date strings: " + dateStrs);
-      const day: number = Number(dateStrs[1]);
-      const month: number = Number(dateStrs[0]);
-      const dayOfYear: number = day + daysToStartOfMonth[month - 1] - 1;
+      const day: number = Number(dateStrs[1]) - 1;
+      const month: number = Number(dateStrs[0]) - 1;
+      const dayOfYear: number = day + daysToStartOfMonth[month];
       let anomaly: number = this.hourlyData[index].temperature - this.seasonalData90[dayOfYear].temperature;
       if (isNaN(anomaly))
       {
-        console.log("Anomaly is NaN at index: " + index + " Likey missing data");
+        //console.log("Anomaly is NaN at index: " + index + " Likey missing data");
         missing = missing + 1;
         continue;
       }
-      anomaly = Math.floor(anomaly) + 100;
-      if (anomaly > 199 || anomaly < 0)
+      anomaly = Math.floor(anomaly) + this.deviationRange;
+      if (anomaly > (this.deviationRange + this.deviationRange) || anomaly < 0)
       {
         console.log("Out of bounds. Anomaly has value: " + anomaly);
         continue;
       }
-      this.deviations[anomaly].y = this.deviations[anomaly].y + 1;
+      this.deviations[arrayIndex][anomaly].y = this.deviations[arrayIndex][anomaly].y + 1;
     }
-    console.log("There were " + missing + " missing observations in the sample")
+    console.log("There were " + missing + " missing observations in the sample beginning at " + startIndex + " ending at: " + (startIndex + numberOfHours));
+    for (let x = 0; x < this.deviations[arrayIndex].length; x++)
+    {
+      if (this.deviations[arrayIndex][x].y === 0) this.deviations[arrayIndex][x].y = 0.9; // So I can use log
+    }
     return numberOfHours;
   }
 }
