@@ -70,12 +70,21 @@ export interface SplineCoefficients
   d: number[]; // Coefficient for cubic terms
 }
 
+export interface MonthlyAverage
+{
+  temperature: number;
+  windSpeed: number;
+  month: number;
+  year: number;
+}
+
 
 // Winter: Dec 20 - Mar 22  92
 // Spring: Mar 23 - Jun 6   
 // Summer: Jun 7 - Sept 7   92
 // Fall: Sept 8 - Dec 19
 export const daysToStartOfMonth: number[] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+export const daysPerMonth: number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 
 @Injectable({
@@ -89,6 +98,7 @@ export class WeatherDataService {
   seasonalData90Offset: HourlyData[] = [];
   seaseasonalData90Done: boolean = false;
   deviationRange: number = 70;
+  monthlyAverages: MonthlyAverage[] = [];
 
   deviations: Point[][] = Array.from({ length: 10 }, () => []);  
   // The first [] indexes the array of Point objects. The second [] addresses a given Point object
@@ -424,6 +434,42 @@ export class WeatherDataService {
     }
   }
 
+  computeMonthlyAverages(): void
+  {
+    if (this.monthlyAverages.length > 0) return;  // Already done
+
+    //For each year
+    for (let year = 1935; year < 2025; year++)
+    {
+      let date: string = '1/1/' + year.toString(); // Start at first of January
+      let index = this.getIndexFromDate(date);
+      // For each month
+      for (let month: number = 0; month < 12; month++)
+      {
+        let temperatureSum: number = 0;
+        let windSpeedSum: number = 0;
+        // For each day in month
+        for (let day: number = 0; day < daysPerMonth[month]; day++)
+        {
+          // For each hour in day
+          for ( let hour: number = 0; hour < 24; hour++)
+          {
+            temperatureSum = temperatureSum + this.hourlyData[index].temperature;
+            windSpeedSum = windSpeedSum + this.hourlyData[index].windSpeed;
+            index++;
+          }
+        }
+        let monthlyAverage: MonthlyAverage = {
+          temperature: temperatureSum / (daysPerMonth[month] * 24),
+          windSpeed: windSpeedSum / (daysPerMonth[month] * 24),
+          month: month,
+          year: year
+        }
+        this.monthlyAverages.push(monthlyAverage);
+      }
+    }
+  }
+
   getDeviations(startIndex: number, numberOfHours: number, arrayIndex: number): number
   {
     if (!this.seaseasonalData90Done) return 0;
@@ -478,7 +524,7 @@ export class WeatherDataService {
     console.log("There were " + missing + " missing observations in the sample beginning at " + startIndex + " ending at: " + (startIndex + numberOfHours));
     for (let x = 0; x < this.deviations[arrayIndex].length; x++)
     {
-      if (this.deviations[arrayIndex][x].y === 0) this.deviations[arrayIndex][x].y = 0.9; // So I can use log
+      if (this.deviations[arrayIndex][x].y === 0) this.deviations[arrayIndex][x].y = 0.8; // So I can use log
     }
     return numberOfHours;
   }

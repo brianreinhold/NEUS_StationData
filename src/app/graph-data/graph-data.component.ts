@@ -190,6 +190,15 @@ export class GraphDataComponent implements AfterViewInit{
             fontSize: 14,
             fontWeight: 'bold',
           },
+          gridStyle:
+          {
+            stroke: '#e0e0e0',
+            lineDash: [], // Solid lines
+          },
+          gridLine:
+          {
+            enabled: true,
+          },
         },
         {
           type: 'number',
@@ -208,6 +217,11 @@ export class GraphDataComponent implements AfterViewInit{
             fontSize: 14,
             fontWeight: 'bold',
           },
+          line:
+          {
+            enabled: true,
+            stroke: '#a0a0a0',
+          },
         },
         {
           type: 'number',
@@ -221,6 +235,11 @@ export class GraphDataComponent implements AfterViewInit{
             text: 'WindSpeed (mph)',
             fontSize: 14,
             fontWeight: 'bold',
+          },
+          line:
+          {
+            enabled: true,
+            stroke: '#a0a0a0',
           },
           keys: ['windSpeed'], // Keys for the right axis
         },

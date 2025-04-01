@@ -17,27 +17,6 @@ export class GraphDeviationsComponent implements AfterViewInit
 {
   public chartOptions = {} as AgCartesianChartOptions;
 
-  // lineSeries: AgLineSeriesOptions = 
-  // {
-  //   type: 'line', 
-  //   xKey: 'x', 
-  //   yKey: 'y',
-  //   yName: "Count",
-  //   xName: "Deviation",
-  //   stroke: 'rgb(255, 50, 0)',
-  //   tooltip: 
-  //   {
-  //     renderer: (params: AgLineSeriesTooltipRendererParams<any>): string | AgTooltipRendererResult => {
-  //       //console.log(params);
-  //       const value: number = params.datum[params.yKey];
-  //       const cnt: string = 
-  //         (value === 0.9) ? 'Count: 0' : `Count: ${value}`;
-  //       const dateValue: string = "Deviation: " + params.datum[params.xKey] + " °F";
-  //       return `&nbsp;&nbsp;${dateValue}&nbsp;&nbsp;<br>&nbsp;&nbsp;${cnt}&nbsp;&nbsp;`;
-  //     },
-  //   },
-  // };
-
   period: number = 365 * 24 * 10 + 2 * 24; // 10 365-day years + 2 extra days for two leap years. There COULD be three if the start year is a leap year.
   startIndex: number = 0;
   numberOfHours: number = this.period;
@@ -82,9 +61,11 @@ export class GraphDeviationsComponent implements AfterViewInit
         this.addNewLineSeries('rgb(0, 100, 100)', '1985-1995', this.weatherDataService.deviations[5]);
         this.addNewLineSeries('rgb(0, 100, 200)', '1995-2005', this.weatherDataService.deviations[6]);
         this.addNewLineSeries('rgb(0, 0, 255)', '2005-2015', this.weatherDataService.deviations[7]);
-        this.addNewLineSeries('rgb(255, 0, 200)', '2015-2025', this.weatherDataService.deviations[8]);
+        this.addNewLineSeries('rgb(0, 0, 150)', '2015-2025', this.weatherDataService.deviations[8]);
 
         this.cdr.detectChanges();
+
+        this.weatherDataService.computeMonthlyAverages();
     }, 0); // Minimum delay ensures DOM updates
   }
 
@@ -125,11 +106,27 @@ export class GraphDeviationsComponent implements AfterViewInit
             fontSize: 14,
             fontWeight: 'bold',
           },
+          gridStyle: // For lower axis
+          {
+            stroke: '#a0a0a0',
+            lineDash: [], // Solid lines
+          },
+          gridLine:
+          {
+            enabled: true,
+            style:[
+            {
+              stroke: '#d0d0d0',
+              lineDash: [], // Solid lines
+            }]
+          },
+
         },
         {
           type: 'log',
           position: 'left',
-          min: .9,
+          base: 2,
+          min: 0.8,
           label: {
             fontSize: 12, // Adjust font size for readability
             fontWeight: 'bold', // Optional for clarity
@@ -139,7 +136,19 @@ export class GraphDeviationsComponent implements AfterViewInit
             fontSize: 14,
             fontWeight: 'bold',
           },
-         
+          line:
+          {
+            enabled: true,
+            stroke: '#a0a0a0',
+          },
+          gridLine: // For horizontal lines
+          {
+            style:[
+              {
+              stroke: '#d0d0d0',
+              lineDash: [], // Solid lines
+              }]
+          },         
         },
       ],
       width: chartContainer.offsetWidth,
@@ -182,7 +191,10 @@ export class GraphDeviationsComponent implements AfterViewInit
       },
       tooltip: {
         renderer: (params: AgLineSeriesTooltipRendererParams<Point>): string => {
-          const value = params.datum[params.yKey] || 0; // Handle undefined values gracefully
+          let value = params.datum[params.yKey] || 0; // Handle undefined values gracefully
+          if (value === 0.8) {
+            value = 0; // Replace 0.8 with 0
+          }
           return `Deviation: ${params.datum[params.xKey]} °F<br>${seriesName}: ${value}`;
         },
       },
@@ -191,46 +203,6 @@ export class GraphDeviationsComponent implements AfterViewInit
     // Add the new series to the chart options
     this.chartOptions.series = [...(this.chartOptions.series || []), newLineSeries];
   }
-
-  // createLineSeries(color: string, yKey: string, yName: string): AgLineSeriesOptions
-  // {
-  //   let lineSeries: AgLineSeriesOptions = 
-  //   {
-  //     type: 'line', 
-  //     xKey: 'x', 
-  //     yKey: yKey,
-  //     yName: yName,
-  //     xName: "Deviation",
-  //     stroke: color,
-  //     tooltip: 
-  //     {
-  //       renderer: (params: AgLineSeriesTooltipRendererParams<any>): string | AgTooltipRendererResult => {
-  //         //console.log(params);
-  //         const value: number = params.datum[params.yKey];
-  //         const cnt: string = 
-  //           (value === 0.9) ? 'Count: 0' : `Count: ${value}`;
-  //         const dateValue: string = "Deviation: " + params.datum[params.xKey] + " °F";
-  //         return `&nbsp;&nbsp;${dateValue}&nbsp;&nbsp;<br>&nbsp;&nbsp;${cnt}&nbsp;&nbsp;`;
-  //       },
-  //     },
-  //   };
-  //   return lineSeries;
-  // }
-
-  // addSeriesToChart(lineSeries: AgLineSeriesOptions, data: Point[]): void 
-  // {
-  //   // Update the data dynamically
-  //   this.chartOptions = 
-  //   {
-  //     ...this.chartOptions, // Spread the existing chart options
-  //     data: [...this.chartOptions.data || [], // Merge previous data points
-  //            ...data], // add new data
-  //     series: [
-  //       ...(this.chartOptions.series || []), // Spread existing series (the || [] assures an empty array is provided if there is no series yet)
-  //       lineSeries, // Add the new series
-  //     ],
-  //   };
-  // }
 
   @HostListener('window:resize', ['$event'])
   onResize(event: Event): void 
