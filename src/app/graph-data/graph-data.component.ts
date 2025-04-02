@@ -79,8 +79,8 @@ export class GraphDataComponent implements AfterViewInit{
     { value: '', label: '-- Data Options --' },
     { value: RAW_DATA, label: 'Raw data' },
     { value: REMOVE_90_YEAR_SEASONAL_CYCLE, label: 'Remove 90-year seasonal cycle' },
-    { value: PLOT_90_YEAR_SEASONAL_CYCLE, label: 'Plot 90-year seasonal cycle' },
-    { value: PLOT_DEVIATIONS, label: 'Plot distributions of anomalies' },
+    { value: PLOT_90_YEAR_SEASONAL_CYCLE, label: '90-year seasonal cycle' },
+    { value: PLOT_DEVIATIONS, label: 'Go to deviation page' },
   ];
 
   dataType: string = RAW_DATA;  // Default data type is raw data

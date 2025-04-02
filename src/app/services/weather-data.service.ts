@@ -74,8 +74,13 @@ export interface MonthlyAverage
 {
   temperature: number;
   windSpeed: number;
+  year: string;
+}
+
+export interface MonthlySeries
+{
+  averages: MonthlyAverage[];
   month: number;
-  year: number;
 }
 
 
@@ -98,7 +103,8 @@ export class WeatherDataService {
   seasonalData90Offset: HourlyData[] = [];
   seaseasonalData90Done: boolean = false;
   deviationRange: number = 70;
-  monthlyAverages: MonthlyAverage[] = [];
+  monthlySeries: MonthlySeries[] = [];
+  monthly10yearSeries: MonthlySeries[] = [];
 
   deviations: Point[][] = Array.from({ length: 10 }, () => []);  
   // The first [] indexes the array of Point objects. The second [] addresses a given Point object
@@ -415,13 +421,13 @@ export class WeatherDataService {
     const day: number = Number(dateStrs[1]) - 1;
     const month: number = Number(dateStrs[0]) - 1;
     const year: number = Number(dateStrs[2].substring(0, 4));
-    const numberOfLeapYears: number = (year - 1932) >> 2;
+    const numberOfLeapYears: number = (year - 1933) >> 2;
     let index: number = ((year - 1935) * 365 + daysToStartOfMonth[month] + day + numberOfLeapYears) * 24;
-    console.log(index);
+    //console.log(index);
     while(true)
     {
       let date2: string = this.hourlyData[index].date;
-      console.log(date2);
+      //console.log(date2);
       const dateStrs2: string[] = date2.split('/');
       const day2: number = Number(dateStrs2[1]) - 1;
       const month2: number = Number(dateStrs2[0]) - 1;
@@ -436,37 +442,82 @@ export class WeatherDataService {
 
   computeMonthlyAverages(): void
   {
-    if (this.monthlyAverages.length > 0) return;  // Already done
+    if (this.monthlySeries.length > 0) return;  // Already done
 
-    //For each year
-    for (let year = 1935; year < 2025; year++)
+    for (let month: number = 0; month < 12; month++)
     {
-      let date: string = '1/1/' + year.toString(); // Start at first of January
-      let index = this.getIndexFromDate(date);
-      // For each month
-      for (let month: number = 0; month < 12; month++)
+      //For each year
+      let monthlyAverages: MonthlyAverage[] = [];
+      for (let year = 1935; year < 2025; year++)
       {
         let temperatureSum: number = 0;
         let windSpeedSum: number = 0;
+        let date: string = (month + 1).toString() + '/1/' + year.toString(); // Start at first of month
+        let index = this.getIndexFromDate(date);
         // For each day in month
+        let missing: number = 0;
         for (let day: number = 0; day < daysPerMonth[month]; day++)
         {
           // For each hour in day
           for ( let hour: number = 0; hour < 24; hour++)
           {
-            temperatureSum = temperatureSum + this.hourlyData[index].temperature;
-            windSpeedSum = windSpeedSum + this.hourlyData[index].windSpeed;
+            if (isNaN(this.hourlyData[index].temperature))
+            {
+              missing = missing + 1;
+            }
+            else
+            {
+              temperatureSum = temperatureSum + this.hourlyData[index].temperature;
+              windSpeedSum = windSpeedSum + this.hourlyData[index].windSpeed;
+            }
             index++;
           }
         }
         let monthlyAverage: MonthlyAverage = {
-          temperature: temperatureSum / (daysPerMonth[month] * 24),
+          temperature: temperatureSum / (daysPerMonth[month] * 24 - missing),
           windSpeed: windSpeedSum / (daysPerMonth[month] * 24),
-          month: month,
-          year: year
+          year: year.toString()
         }
-        this.monthlyAverages.push(monthlyAverage);
+        monthlyAverages.push(monthlyAverage);
+        
       }
+      let series: MonthlySeries = {
+        averages: monthlyAverages,
+        month: month
+      }
+      this.monthlySeries.push(series);
+      //console.log(this.monthlySeries[month]);
+    }   
+    this.compute10YearRunningMeans(); 
+  }
+
+  compute10YearRunningMeans(): void
+  {
+    for (let month: number = 0; month < 12; month++)
+    {
+      let monthlyAverages: MonthlyAverage[] = [];
+      for (let year: number = 1935; year < 2016; year++)
+      {
+        let temperatureSum: number = 0;
+        let windSpeedSum: number = 0;
+        for (let i: number = 0; i < 10; i++)
+        {
+          //console.log("Month: " + month + " year: " + (year + i))
+          temperatureSum = temperatureSum + this.monthlySeries[month].averages[year + i - 1935].temperature;
+          windSpeedSum = windSpeedSum + this.monthlySeries[month].averages[year + i - 1935].windSpeed;
+        }
+        let tenYearAverage: MonthlyAverage = {
+          temperature: temperatureSum / 10,
+          windSpeed: windSpeedSum / 10,
+          year: year.toString() + '-' + (year + 10).toString()
+        }
+        monthlyAverages.push(tenYearAverage);
+      }
+      let series: MonthlySeries = {
+        averages: monthlyAverages,
+        month: month
+      }
+      this.monthly10yearSeries.push(series);
     }
   }
 
