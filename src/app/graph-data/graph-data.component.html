@@ -6,9 +6,9 @@
     <input id="fileInput" type="file" (change)="onFileSelected($event)" class="hidden-input" />
   </div>
 
-  <h2 *ngIf="weatherDataService.hourlyData.length > 0 && dataType !== 'plot90cycle'" class="header-two">Hourlies from
+  <h2 *ngIf="weatherDataService.hourlyData.length > 0 && dataType !== weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE" class="header-two">Hourlies from
     {{getDate(startIndex)}} to {{getDate(endIndex)}}</h2>
-  <h2 *ngIf="weatherDataService.hourlyData.length > 0 && dataType === 'plot90cycle'" class="header-two">Days from
+  <h2 *ngIf="weatherDataService.hourlyData.length > 0 && dataType === weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE" class="header-two">Days from
     {{getDate(startIndex)}} to {{getDate(endIndex)}}</h2>
   <div class="slider-container" *ngIf="weatherDataService.hourlyData.length > 0">
     <span *ngIf="weatherDataService.hourlyData.length > 0">

@@ -8,10 +8,6 @@ import { CommonModule, DOCUMENT, NgIf } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
-const RAW_DATA: string = 'rawData';
-const REMOVE_90_YEAR_SEASONAL_CYCLE: string = 'remove90cycle';
-const PLOT_90_YEAR_SEASONAL_CYCLE: string = 'plot90cycle';
-const PLOT_DEVIATIONS: string = 'plotDeviations'
 
 @Component({
   selector: 'app-graph-data',
@@ -57,7 +53,8 @@ export class GraphDataComponent implements AfterViewInit{
         //console.log(params);
         const value: number = params.datum[params.yKey];
         const temp: string = 
-          (value === 0 && this.dataType !== REMOVE_90_YEAR_SEASONAL_CYCLE) ? 'Temperature: 32 °F' : `Temperature: ${value + this.offset} °F`;
+          (value === 0 && this.dataType !== this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE) ? 
+              'Temperature: 32 °F' : `Temperature: ${value + this.offset} °F`;
         const dateValue: string = "Date: " + params.datum[params.xKey];
         return `<br>&nbsp;&nbsp;${dateValue}&nbsp;&nbsp;<br>&nbsp;&nbsp;${temp}&nbsp;&nbsp;<br>&nbsp;`;
       },
@@ -74,22 +71,23 @@ export class GraphDataComponent implements AfterViewInit{
   };
 
   // Dropdown selection for data types
+  options: { value: string; label: string }[] = [];
 
-  options = [
-    { value: '', label: '-- Data Options --' },
-    { value: RAW_DATA, label: 'Raw data' },
-    { value: REMOVE_90_YEAR_SEASONAL_CYCLE, label: 'Remove 90-year seasonal cycle' },
-    { value: PLOT_90_YEAR_SEASONAL_CYCLE, label: '90-year seasonal cycle' },
-    { value: PLOT_DEVIATIONS, label: 'Go to deviation page' },
-  ];
-
-  dataType: string = RAW_DATA;  // Default data type is raw data
+  dataType: string = '';  // Default data type is raw data
 
   constructor(@Inject(DOCUMENT) private document: Document,
               private router: Router,
               private cdr: ChangeDetectorRef, 
               public weatherDataService: WeatherDataService)
   {
+    this.dataType = this.weatherDataService.RAW_DATA;
+    this.options = [
+      { value: '', label: '-- Data Options --' },
+      { value: this.weatherDataService.RAW_DATA, label: 'Raw data' },
+      { value: this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE, label: 'Remove 90-year seasonal cycle' },
+      { value: this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE, label: '90-year seasonal cycle' },
+      { value: this.weatherDataService.PLOT_DEVIATIONS, label: 'Deviations/Means' },
+    ];
   }
 
   ngAfterViewInit(): void 
@@ -303,7 +301,7 @@ export class GraphDataComponent implements AfterViewInit{
     if (selectedValue) 
     {
       console.log('Selected value:', selectedValue);
-      if (selectedValue === PLOT_DEVIATIONS)
+      if (selectedValue === this.weatherDataService.PLOT_DEVIATIONS)
       {
         this.weatherDataService.compute90YearSeasonalCycle();
         this.router.navigate(['/graph-deviations'])
@@ -314,7 +312,7 @@ export class GraphDataComponent implements AfterViewInit{
       this.setOffset();
       console.log('Selected value:' + selectedValue + ' Offset: ' + this.offset);
       // If not one of the implemented options, set to default raw data
-      if (this.dataType === PLOT_90_YEAR_SEASONAL_CYCLE)
+      if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE)
       {
         this.weatherDataService.compute90YearSeasonalCycle();
         if (this.startIndex >= this.weatherDataService.seasonalData90.length)
@@ -341,7 +339,7 @@ export class GraphDataComponent implements AfterViewInit{
     const newValue = (event.target as HTMLInputElement).value; // Cast target to HTMLInputElement
     this.startIndex = Number(newValue);     // +newValue; a java script way to Convert value to a number
     this.endIndex = this.startIndex + this.hrs;
-    let length: number = this.dataType !== PLOT_90_YEAR_SEASONAL_CYCLE ? this.weatherDataService.hourlyData.length : 
+    let length: number = this.dataType !== this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE ? this.weatherDataService.hourlyData.length : 
                                                                          this.weatherDataService.seasonalData90.length
     if (this.endIndex >= length)
     {
@@ -352,17 +350,18 @@ export class GraphDataComponent implements AfterViewInit{
 
   setOffset(): void
   {
-    if (this.dataType === REMOVE_90_YEAR_SEASONAL_CYCLE)
+    if (this.dataType === this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE)
     {
       this.offset = 0;
     }
-    else if (this.dataType === RAW_DATA || this.dataType === PLOT_90_YEAR_SEASONAL_CYCLE)
+    else if (this.dataType === this.weatherDataService.RAW_DATA || 
+             this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE)
     {
       this.offset = 32;
     }
     else
     {
-      this.dataType = RAW_DATA;
+      this.dataType = this.weatherDataService.RAW_DATA;
       this.offset = 32;
     }
   }  
@@ -371,7 +370,7 @@ export class GraphDataComponent implements AfterViewInit{
   {
     this.startIndex = newStartIndex;
     this.endIndex = newEndIndex;
-    if (this.dataType === PLOT_90_YEAR_SEASONAL_CYCLE)
+    if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE)
     {
       this.weatherDataService.seasonalData90Offset = this.weatherDataService.seasonalData90.slice(this.startIndex, this.endIndex).
                 map((entry) => ({ ...entry }));
@@ -410,7 +409,7 @@ export class GraphDataComponent implements AfterViewInit{
     console.log("Data type being displayed: " + this.dataType);
     this.weatherDataService.weatherData = this.weatherDataService.hourlyData.slice(this.startIndex, this.endIndex).
         map((entry) => ({ ...entry })); // Create a shallow copy of each object so theoriginal is not modified
-    if (this.dataType === RAW_DATA)
+    if (this.dataType === this.weatherDataService.RAW_DATA)
     {
       for (let i: number = 0; i < this.weatherDataService.weatherData.length; i++)
       {
@@ -418,7 +417,7 @@ export class GraphDataComponent implements AfterViewInit{
       }
       return;
     }
-    if (this.dataType === REMOVE_90_YEAR_SEASONAL_CYCLE)
+    if (this.dataType === this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE)
     {
       this.weatherDataService.compute90YearSeasonalCycle();
 
@@ -442,19 +441,19 @@ export class GraphDataComponent implements AfterViewInit{
   // ==================== Helpers for html
   getPage(): string
   {
-    if (this.dataType === PLOT_90_YEAR_SEASONAL_CYCLE) return 'Page';
+    if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE) return 'Page';
     return 'Page';
   }
 
   getDay(): string
   {
-    if (this.dataType === PLOT_90_YEAR_SEASONAL_CYCLE) return '24 days';
+    if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE) return '24 days';
     return 'Day';
   }
 
   getHr(): string
   {
-    if (this.dataType === PLOT_90_YEAR_SEASONAL_CYCLE) return 'Day';
+    if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE) return 'Day';
     return 'Hr';
   }
 
@@ -463,7 +462,7 @@ export class GraphDataComponent implements AfterViewInit{
   {
     let max: number = this.getMaxDataPoints();
     if (index >= max) index = max - 1;
-    if (this.dataType === PLOT_90_YEAR_SEASONAL_CYCLE) 
+    if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE) 
     {
       return this.weatherDataService.seasonalData90[index].date;
     }
@@ -472,7 +471,7 @@ export class GraphDataComponent implements AfterViewInit{
 
   getMaxDataPoints(): number
   {
-    if (this.dataType === PLOT_90_YEAR_SEASONAL_CYCLE) return this.weatherDataService.seasonalData90.length;
+    if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE) return this.weatherDataService.seasonalData90.length;
     return this.weatherDataService.hourlyData.length;
   }
 

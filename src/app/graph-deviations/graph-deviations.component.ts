@@ -7,10 +7,6 @@ import { AgAxisLabelFormatterParams, AgCharts, AgCartesianChartOptions,
 import { NgIf, CommonModule, DOCUMENT } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
-const PLOT_DEVIATIONS: string = 'plotDeviations'
-const PLOT_MONTHLY_MEANS: string = 'plotMonthlyMeans';
-const PLOT_10_YEAR_MONTHLY_MEANS: string = 'plot10yearMonthlyMeans'
-const RAW_DATA: string = 'rawData';
 
 @Component({
   selector: 'app-graph-deviations',
@@ -25,21 +21,24 @@ export class GraphDeviationsComponent implements AfterViewInit
   period: number = 365 * 24 * 10 + 2 * 24; // 10 365-day years + 2 extra days for two leap years. There COULD be three if the start year is a leap year.
   startIndex: number = 0;
   numberOfHours: number = this.period;
-  dataType: string = PLOT_DEVIATIONS;
+  dataType: string = '';
+  noOfYears: number = 10;
 
-  options = [
-    { value: '', label: '-- Data Options --' },
-    { value: PLOT_DEVIATIONS, label: 'Anomaly distribution over 10-year periods' },
-    { value: PLOT_MONTHLY_MEANS, label: 'Monthly means over time' },
-    { value: PLOT_10_YEAR_MONTHLY_MEANS, label: 'Monthly 10-year running means over time' },
-    { value: RAW_DATA, label: 'Go to data page' },
-  ];
+  options: { value: string; label: string }[] = [];
 
   constructor(@Inject(DOCUMENT) private document: Document,
               public weatherDataService: WeatherDataService,
               private cdr: ChangeDetectorRef, 
               private router: Router)
   {
+    this.dataType = this.weatherDataService.PLOT_DEVIATIONS;
+    this.options = [
+      { value: '', label: '-- Data Options --' },
+      { value: this.weatherDataService.PLOT_DEVIATIONS, label: 'Anomaly distribution over 10-year periods' },
+      { value: this.weatherDataService.PLOT_MONTHLY_MEANS, label: 'Means over time' },
+      { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS, label: 'N-year running means over time' },
+      { value: this.weatherDataService.RAW_DATA, label: 'Data plots' },
+    ];
 
   }
 
@@ -56,7 +55,7 @@ export class GraphDeviationsComponent implements AfterViewInit
     {
       //console.log("Compute deviations from " + this.startIndex + " to " + this.numberOfHours)
       this.startIndex = this.weatherDataService.getIndexFromDate("1/1/" + startYear.toString());
-      this.weatherDataService.getDeviations(this.startIndex, this.numberOfHours, m)
+      this.weatherDataService.getDeviations(this.startIndex, this.numberOfHours, m);
       startYear = startYear + 10;
       //this.numberOfHours = this.numberOfHours + this.period;
     }
@@ -66,22 +65,24 @@ export class GraphDeviationsComponent implements AfterViewInit
       {
         this.loadDeviations();
         this.weatherDataService.computeMonthlyAverages();
+        this.weatherDataService.computeNYearRunningMeans(this.noOfYears);
+        this.weatherDataService.computePeristentAnomalies(20);
     }, 0); // Minimum delay ensures DOM updates
   }
 
   getHeader(): string
   {
-    if (this.dataType === PLOT_DEVIATIONS)
+    if (this.dataType === this.weatherDataService.PLOT_DEVIATIONS)
     {
       return 'Deviations from -' + this.weatherDataService.deviationRange + '°F to ' + this.weatherDataService.deviationRange + ' °F';
     }
-    if (this.dataType === PLOT_MONTHLY_MEANS)
+    if (this.dataType === this.weatherDataService.PLOT_MONTHLY_MEANS)
     {
       return 'Monthly means from 1935 to 2024';
     }
-    if (this.dataType === PLOT_10_YEAR_MONTHLY_MEANS)
+    if (this.dataType === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS)
     {
-      return '10-year monthly means';
+      return this.noOfYears.toString() + '-year monthly means';
     }
     return '';
   }
@@ -105,35 +106,23 @@ export class GraphDeviationsComponent implements AfterViewInit
   loadMonthlyAverages(): void
   {
     this.generateAveragesChart();
-    this.addAverageLineSeries('rgb(0, 50, 255)', 'January', this.weatherDataService.monthlySeries[0].averages);
-    this.addAverageLineSeries('rgb(0, 0, 150)', 'February', this.weatherDataService.monthlySeries[1].averages);
-    this.addAverageLineSeries('rgb(0, 100, 200)', 'March', this.weatherDataService.monthlySeries[2].averages);
-    this.addAverageLineSeries('rgb(0, 100, 100)', 'April', this.weatherDataService.monthlySeries[3].averages);
-    this.addAverageLineSeries('rgb(0, 170, 0)', 'May', this.weatherDataService.monthlySeries[4].averages);
-    this.addAverageLineSeries('rgb(200, 200, 0)', 'June', this.weatherDataService.monthlySeries[5].averages);
-    this.addAverageLineSeries('rgb(255, 100, 0)', 'July', this.weatherDataService.monthlySeries[6].averages);
-    this.addAverageLineSeries('rgb(255, 50, 0)', 'August', this.weatherDataService.monthlySeries[7].averages);
-    this.addAverageLineSeries('rgb(255, 50, 200)', 'September', this.weatherDataService.monthlySeries[8].averages);
-    this.addAverageLineSeries('rgb(150, 100, 200)', 'October', this.weatherDataService.monthlySeries[9].averages);
-    this.addAverageLineSeries('rgb(60, 115, 170)', 'November', this.weatherDataService.monthlySeries[10].averages);
-    this.addAverageLineSeries('rgb(0, 70, 35)', 'December', this.weatherDataService.monthlySeries[11].averages);
+    for (let i: number = this.weatherDataService.JAN; i <= this.weatherDataService.ANN; i++)
+    {
+      this.addAverageLineSeries(this.weatherDataService.COLORS[i], 
+                                this.weatherDataService.LABELS[i], 
+                                this.weatherDataService.monthlySeries[i].averages);
+    }
   }
 
-  load10YearMonthlyAverages(): void
+  loadNYearMonthlyAverages(): void
   {
     this.generateAveragesChart();
-    this.addAverageLineSeries('rgb(0, 50, 255)', 'January', this.weatherDataService.monthly10yearSeries[0].averages);
-    this.addAverageLineSeries('rgb(0, 0, 150)', 'February', this.weatherDataService.monthly10yearSeries[1].averages);
-    this.addAverageLineSeries('rgb(0, 100, 200)', 'March', this.weatherDataService.monthly10yearSeries[2].averages);
-    this.addAverageLineSeries('rgb(0, 100, 100)', 'April', this.weatherDataService.monthly10yearSeries[3].averages);
-    this.addAverageLineSeries('rgb(0, 170, 0)', 'May', this.weatherDataService.monthly10yearSeries[4].averages);
-    this.addAverageLineSeries('rgb(200, 200, 0)', 'June', this.weatherDataService.monthly10yearSeries[5].averages);
-    this.addAverageLineSeries('rgb(255, 100, 0)', 'July', this.weatherDataService.monthly10yearSeries[6].averages);
-    this.addAverageLineSeries('rgb(255, 50, 0)', 'August', this.weatherDataService.monthly10yearSeries[7].averages);
-    this.addAverageLineSeries('rgb(255, 50, 200)', 'September', this.weatherDataService.monthly10yearSeries[8].averages);
-    this.addAverageLineSeries('rgb(150, 100, 200)', 'October', this.weatherDataService.monthly10yearSeries[9].averages);
-    this.addAverageLineSeries('rgb(60, 115, 170)', 'November', this.weatherDataService.monthly10yearSeries[10].averages);
-    this.addAverageLineSeries('rgb(0, 70, 35)', 'December', this.weatherDataService.monthly10yearSeries[11].averages);
+    for (let i: number = this.weatherDataService.JAN; i <= this.weatherDataService.ANN; i++)
+    {
+      this.addAverageLineSeries(this.weatherDataService.COLORS[i], 
+                                this.weatherDataService.LABELS[i], 
+                                this.weatherDataService.monthlyRunningMeanSeries[i].averages);
+    }
   }
 
   onDropdownChange(event: Event) 
@@ -144,24 +133,32 @@ export class GraphDeviationsComponent implements AfterViewInit
     if (selectedValue) 
     {
       console.log('Selected value:', selectedValue);
-      if (selectedValue === PLOT_DEVIATIONS)
+      if (selectedValue === this.weatherDataService.PLOT_DEVIATIONS)
       {
         this.loadDeviations();
       }
-      else if (selectedValue === PLOT_MONTHLY_MEANS)
+      else if (selectedValue === this.weatherDataService.PLOT_MONTHLY_MEANS)
       {
         this.loadMonthlyAverages();
       }
-      else if (selectedValue === PLOT_10_YEAR_MONTHLY_MEANS)
+      else if (selectedValue === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS)
       {
-        this.load10YearMonthlyAverages();
+        this.loadNYearMonthlyAverages();
       }
-      else if (selectedValue === RAW_DATA)
+      else if (selectedValue === this.weatherDataService.RAW_DATA)
       {
         this.router.navigate(['/graph-data']);
       }
 
     }
+  }
+
+  onChangeOfYearsUpdate(event: Event): void
+  {
+    if (this.noOfYears > 45) this.noOfYears = 45;
+    if (this.noOfYears < 2) this.noOfYears = 2;
+    this.weatherDataService.computeNYearRunningMeans(this.noOfYears);
+    this.loadNYearMonthlyAverages();
   }
 
   generateDeviationChart(): void 
@@ -221,6 +218,7 @@ export class GraphDeviationsComponent implements AfterViewInit
           type: 'log',
           position: 'left',
           base: 2,
+          nice: false,
           min: 0.8,
           label: {
             fontSize: 12, // Adjust font size for readability

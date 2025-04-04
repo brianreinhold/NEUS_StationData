@@ -8,6 +8,8 @@
             {{ option.label }}
           </option>
         </select>
+        <input type="number" [(ngModel)]="noOfYears" class="custom-button" (change)="onChangeOfYearsUpdate($event)" 
+                                    *ngIf="dataType===weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS"/>
       </span>
     </div>
   
