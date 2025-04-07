@@ -420,21 +420,28 @@ export class GraphDataComponent implements AfterViewInit{
     if (this.dataType === this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE)
     {
       this.weatherDataService.compute90YearSeasonalCycle();
-
-      for (let i: number = 0; i < this.weatherDataService.weatherData.length; i++)
+      this.weatherDataService.computeHourlyDataSeasonalMeanRemoved();
+      let length: number = this.endIndex - this.startIndex;
+      for (let i: number = 0; i < length; i++)
       {
-        const dateStrs: string[] = this.weatherDataService.weatherData[i].date.split('/');
-        //console.log("Date strings: " + dateStrs);
-        const day: number = Number(dateStrs[1]);
-        const month: number = Number(dateStrs[0]);
-        const dayOfYear: number = day + daysToStartOfMonth[month - 1] - 1;
-        //console.log("Day of year: " + (dayOfYear + 1));
-
-        this.weatherDataService.weatherData[i].temperature = this.weatherDataService.weatherData[i].temperature - 
-                                                              this.weatherDataService.seasonalData90[dayOfYear].temperature;
-        this.weatherDataService.weatherData[i].windSpeed = this.weatherDataService.weatherData[i].windSpeed - 
-                                                              this.weatherDataService.seasonalData90[dayOfYear].windSpeed;
+        this.weatherDataService.weatherData[i].temperature = this.weatherDataService.hourlyAnomalies[this.startIndex + i].temperature;
+        this.weatherDataService.weatherData[i].windSpeed = this.weatherDataService.hourlyAnomalies[this.startIndex + i].windSpeed;
       }
+
+      // for (let i: number = 0; i < this.weatherDataService.weatherData.length; i++)
+      // {
+      //   const dateStrs: string[] = this.weatherDataService.weatherData[i].date.split('/');
+      //   //console.log("Date strings: " + dateStrs);
+      //   const day: number = Number(dateStrs[1]);
+      //   const month: number = Number(dateStrs[0]);
+      //   const dayOfYear: number = day + daysToStartOfMonth[month - 1] - 1;
+      //   //console.log("Day of year: " + (dayOfYear + 1));
+
+      //   this.weatherDataService.weatherData[i].temperature = this.weatherDataService.weatherData[i].temperature - 
+      //                                                         this.weatherDataService.seasonalData90[dayOfYear].temperature;
+      //   this.weatherDataService.weatherData[i].windSpeed = this.weatherDataService.weatherData[i].windSpeed - 
+      //                                                         this.weatherDataService.seasonalData90[dayOfYear].windSpeed;
+      // }
     }
   }
 

@@ -10,6 +10,13 @@
   margin: 20px;
 }
 
+.custom-label {
+  font-size: 1.5rem;
+  font-style: italic;
+  color: rgba(0, 0, 200, 0.5);
+  margin-bottom: 8px;
+}
+
 .custom-button {
   font-size: 1.2rem;
   background-color: rgb(220, 220, 220);
@@ -20,6 +27,10 @@
   cursor: pointer;
   margin-left: 1rem;
   margin-right: 1rem;
+}
+
+.custom-number {
+  width: 4rem;
 }
 
 .custom-button:hover {

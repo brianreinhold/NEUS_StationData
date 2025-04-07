@@ -1,5 +1,5 @@
 import { AfterViewInit, ChangeDetectorRef, Component, HostListener, Inject } from '@angular/core';
-import { MonthlyAverage, Point, WeatherDataService } from '../services/weather-data.service';
+import { MonthlyAverage, PersistentAnomaly, Point, WeatherDataService } from '../services/weather-data.service';
 import { Router } from '@angular/router';
 import { AgChartsModule } from 'ag-charts-angular';
 import { AgAxisLabelFormatterParams, AgCharts, AgCartesianChartOptions, 
@@ -23,6 +23,9 @@ export class GraphDeviationsComponent implements AfterViewInit
   numberOfHours: number = this.period;
   dataType: string = '';
   noOfYears: number = 10;
+  threshold: number = 20;   // 20-degree default threshold for persistent anomalies
+  startRange: number = 0;
+  endRange: number = 0;
 
   options: { value: string; label: string }[] = [];
 
@@ -37,8 +40,11 @@ export class GraphDeviationsComponent implements AfterViewInit
       { value: this.weatherDataService.PLOT_DEVIATIONS, label: 'Anomaly distribution over 10-year periods' },
       { value: this.weatherDataService.PLOT_MONTHLY_MEANS, label: 'Means over time' },
       { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS, label: 'N-year running means over time' },
+      { value: this.weatherDataService.PERSISTENT_ANOMALIES, label: 'Peristent Anomalies Distribution' },
       { value: this.weatherDataService.RAW_DATA, label: 'Data plots' },
     ];
+    this.startRange = 0;
+    this.endRange = this.weatherDataService.hourlyData.length;
 
   }
 
@@ -84,6 +90,10 @@ export class GraphDeviationsComponent implements AfterViewInit
     {
       return this.noOfYears.toString() + '-year monthly means';
     }
+    if (this.dataType === this.weatherDataService.PERSISTENT_ANOMALIES)
+    {
+      return 'Persistent Anomaly Distribution';
+    }
     return '';
   }
 
@@ -125,6 +135,14 @@ export class GraphDeviationsComponent implements AfterViewInit
     }
   }
 
+  loadPersistentAnomalies(): void
+  {
+    this.generateDeviationChart();
+    this.addDeviationLineSeries('rgb(255, 50, 0)', 'Positive Events', this.weatherDataService.positiveAnomalyDistribution);
+    this.addDeviationLineSeries('rgb(0, 50, 255)', 'Negative Events', this.weatherDataService.negativeAnomalyDistribution);
+
+  }
+
   onDropdownChange(event: Event) 
   {
     const selectElement = event.target as HTMLSelectElement;
@@ -145,6 +163,10 @@ export class GraphDeviationsComponent implements AfterViewInit
       {
         this.loadNYearMonthlyAverages();
       }
+      else if (selectedValue === this.weatherDataService.PERSISTENT_ANOMALIES)
+      {
+        this.loadPersistentAnomalies();
+      }
       else if (selectedValue === this.weatherDataService.RAW_DATA)
       {
         this.router.navigate(['/graph-data']);
@@ -159,6 +181,13 @@ export class GraphDeviationsComponent implements AfterViewInit
     if (this.noOfYears < 2) this.noOfYears = 2;
     this.weatherDataService.computeNYearRunningMeans(this.noOfYears);
     this.loadNYearMonthlyAverages();
+  }
+
+  onChangeOfThresholdUpdate(event: Event): void
+  {
+    if (this.threshold < 0) this.threshold = 0;
+    this.weatherDataService.computePeristentAnomalies(this.threshold);
+    this.loadPersistentAnomalies();
   }
 
   generateDeviationChart(): void 
@@ -194,7 +223,8 @@ export class GraphDeviationsComponent implements AfterViewInit
           },
           title: 
           {
-            text: 'Deviation °F', // Label for the bottom (x-axis)
+            text: (this.dataType !== this.weatherDataService.PERSISTENT_ANOMALIES) ? 'Deviation °F' : 
+                                                'Duration in Hours with threshold ' + this.threshold + ' °F', // Label for the bottom (x-axis)
             fontSize: 14,
             fontWeight: 'bold',
           },
@@ -225,7 +255,7 @@ export class GraphDeviationsComponent implements AfterViewInit
             fontWeight: 'bold', // Optional for clarity
           },
           title: {
-            text: 'Count',
+            text: 'Number of Occurances',
             fontSize: 14,
             fontWeight: 'bold',
           },
@@ -288,7 +318,8 @@ export class GraphDeviationsComponent implements AfterViewInit
           if (value === 0.8) {
             value = 0; // Replace 0.8 with 0
           }
-          return `Deviation: ${params.datum[params.xKey]} °F<br>${seriesName}: ${value}`;
+          return (this.dataType !== this.weatherDataService.PERSISTENT_ANOMALIES) ? `Deviation: ${params.datum[params.xKey]} °F<br>${seriesName}: ${value}` :
+                                    `Number of ${seriesName} <br>with duration ${params.datum[params.xKey]} hrs: ${value}`;
         },
       },
     };
