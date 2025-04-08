@@ -34,13 +34,15 @@ export class GraphDeviationsComponent implements AfterViewInit
               private cdr: ChangeDetectorRef, 
               private router: Router)
   {
-    this.dataType = this.weatherDataService.PLOT_DEVIATIONS;
+    this.dataType = this.weatherDataService.ANOMALY_AMPLITUDES;
     this.options = [
       { value: '', label: '-- Data Options --' },
-      { value: this.weatherDataService.PLOT_DEVIATIONS, label: 'Anomaly distribution over 10-year periods' },
+      { value: this.weatherDataService.ANOMALY_AMPLITUDES, label: 'Anomaly amplitude distributions over 10-year periods' },
       { value: this.weatherDataService.PLOT_MONTHLY_MEANS, label: 'Means over time' },
       { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS, label: 'N-year running means over time' },
-      { value: this.weatherDataService.PERSISTENT_ANOMALIES, label: 'Peristent Anomalies Distribution' },
+      { value: this.weatherDataService.ANOMALY_DURATIONS_90YR, label: '90-year Anomaly Duration Distributions' },
+      { value: this.weatherDataService.ANOMALY_DURATIONS_30YR, label: '30-year Anomaly Duration Distributions' },
+      { value: this.weatherDataService.ANOMALY_DURATIONS_SEASON_30YR, label: '30-year Anomaly Duration Distributions by season' },
       { value: this.weatherDataService.RAW_DATA, label: 'Data plots' },
     ];
     this.startRange = 0;
@@ -69,18 +71,23 @@ export class GraphDeviationsComponent implements AfterViewInit
 
     setTimeout(() => 
       {
-        this.loadDeviations();
+        this.loadAnomalyAmplitudes();
         this.weatherDataService.computeMonthlyAverages();
         this.weatherDataService.computeNYearRunningMeans(this.noOfYears);
-        this.weatherDataService.computePeristentAnomalies(20);
+        this.weatherDataService.computeAnomalyDurations(20,  '1/1/1935', '3/18/2025');
+        this.weatherDataService.computeAnomalyDurationDistribution();
     }, 0); // Minimum delay ensures DOM updates
   }
 
+  /**
+   * Gets the header text to appear at the top of the page depending upon what one is looking at
+   * @returns header text string
+   */
   getHeader(): string
   {
-    if (this.dataType === this.weatherDataService.PLOT_DEVIATIONS)
+    if (this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES)
     {
-      return 'Deviations from -' + this.weatherDataService.deviationRange + '°F to ' + this.weatherDataService.deviationRange + ' °F';
+      return 'Anomaly Amplitudes from -' + this.weatherDataService.deviationRange + '°F to ' + this.weatherDataService.deviationRange + ' °F';
     }
     if (this.dataType === this.weatherDataService.PLOT_MONTHLY_MEANS)
     {
@@ -90,14 +97,22 @@ export class GraphDeviationsComponent implements AfterViewInit
     {
       return this.noOfYears.toString() + '-year monthly means';
     }
-    if (this.dataType === this.weatherDataService.PERSISTENT_ANOMALIES)
+    if (this.dataType === this.weatherDataService.ANOMALY_DURATIONS_90YR)
     {
-      return 'Persistent Anomaly Distribution';
+      return '90-year Anomaly Duration Distributions';
+    }
+    if (this.dataType === this.weatherDataService.ANOMALY_DURATIONS_30YR)
+    {
+      return '30-year Anomaly Duration Distributions';
+    }
+    if (this.dataType === this.weatherDataService.ANOMALY_DURATIONS_SEASON_30YR)
+    {
+      return '30-year Anomaly Duration Distributions by Season';
     }
     return '';
   }
 
-  loadDeviations(): void
+  loadAnomalyAmplitudes(): void
   {
     this.generateDeviationChart();
     //console.log('Sample data:', this.weatherDataService.deviations[0].slice(0, 10));
@@ -135,12 +150,27 @@ export class GraphDeviationsComponent implements AfterViewInit
     }
   }
 
-  loadPersistentAnomalies(): void
+  load90yrAnomalyDurations(): void
   {
+    this.weatherDataService.computeAnomalyDurations(this.threshold, '1/1/1935', '3/18/2025');
+    this.weatherDataService.computeAnomalyDurationDistribution();
     this.generateDeviationChart();
     this.addDeviationLineSeries('rgb(255, 50, 0)', 'Positive Events', this.weatherDataService.positiveAnomalyDistribution);
     this.addDeviationLineSeries('rgb(0, 50, 255)', 'Negative Events', this.weatherDataService.negativeAnomalyDistribution);
+  }
 
+  load30yrAnomalyDurations(): void
+  {
+    let startDates: string[] = ['1/1/1935', '1/1/1965', '1/1/1995'];
+    let endDates: string[] = ['1/1/1965', '1/1/1995', '1/1/2025'];
+    this.weatherDataService.getAnomalyDistributions(this.threshold, startDates, endDates);
+    this.generateDeviationChart();
+    this.addDeviationLineSeries('rgb(255, 0, 0)', 'Positive Events 1935-1965', this.weatherDataService.positiveAnomalyDistributions[0]);
+    this.addDeviationLineSeries('rgb(255, 100, 0)', 'Positive Events 1965-1995', this.weatherDataService.positiveAnomalyDistributions[1]);
+    this.addDeviationLineSeries('rgb(255, 150, 0)', 'Positive Events 1995-2025', this.weatherDataService.positiveAnomalyDistributions[2]);
+    this.addDeviationLineSeries('rgb(0, 0, 255)', 'Negative Events 1935-1965', this.weatherDataService.negativeAnomalyDistributions[0]);
+    this.addDeviationLineSeries('rgb(0, 100, 255)', 'Negative Events 1965-1995', this.weatherDataService.negativeAnomalyDistributions[1]);
+    this.addDeviationLineSeries('rgb(0, 150, 255)', 'Negative Events 1995-2025', this.weatherDataService.negativeAnomalyDistributions[2]);
   }
 
   onDropdownChange(event: Event) 
@@ -151,9 +181,9 @@ export class GraphDeviationsComponent implements AfterViewInit
     if (selectedValue) 
     {
       console.log('Selected value:', selectedValue);
-      if (selectedValue === this.weatherDataService.PLOT_DEVIATIONS)
+      if (selectedValue === this.weatherDataService.ANOMALY_AMPLITUDES)
       {
-        this.loadDeviations();
+        this.loadAnomalyAmplitudes();
       }
       else if (selectedValue === this.weatherDataService.PLOT_MONTHLY_MEANS)
       {
@@ -163,9 +193,13 @@ export class GraphDeviationsComponent implements AfterViewInit
       {
         this.loadNYearMonthlyAverages();
       }
-      else if (selectedValue === this.weatherDataService.PERSISTENT_ANOMALIES)
+      else if (selectedValue === this.weatherDataService.ANOMALY_DURATIONS_90YR)
       {
-        this.loadPersistentAnomalies();
+        this.load90yrAnomalyDurations();
+      }
+      else if (selectedValue === this.weatherDataService.ANOMALY_DURATIONS_30YR)
+      {
+        this.load30yrAnomalyDurations();
       }
       else if (selectedValue === this.weatherDataService.RAW_DATA)
       {
@@ -186,8 +220,14 @@ export class GraphDeviationsComponent implements AfterViewInit
   onChangeOfThresholdUpdate(event: Event): void
   {
     if (this.threshold < 0) this.threshold = 0;
-    this.weatherDataService.computePeristentAnomalies(this.threshold);
-    this.loadPersistentAnomalies();
+    if (this.dataType === this.weatherDataService.ANOMALY_DURATIONS_30YR)
+    {
+      this.load30yrAnomalyDurations();
+      return;
+    }
+    this.weatherDataService.computeAnomalyDurations(this.threshold, '1/1/1935', '3/18/2025');
+    this.weatherDataService.computeAnomalyDurationDistribution();
+    this.load90yrAnomalyDurations();
   }
 
   generateDeviationChart(): void 
@@ -223,7 +263,7 @@ export class GraphDeviationsComponent implements AfterViewInit
           },
           title: 
           {
-            text: (this.dataType !== this.weatherDataService.PERSISTENT_ANOMALIES) ? 'Deviation °F' : 
+            text: (this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES) ? 'Anomaly Amplitude °F' : 
                                                 'Duration in Hours with threshold ' + this.threshold + ' °F', // Label for the bottom (x-axis)
             fontSize: 14,
             fontWeight: 'bold',
@@ -318,7 +358,7 @@ export class GraphDeviationsComponent implements AfterViewInit
           if (value === 0.8) {
             value = 0; // Replace 0.8 with 0
           }
-          return (this.dataType !== this.weatherDataService.PERSISTENT_ANOMALIES) ? `Deviation: ${params.datum[params.xKey]} °F<br>${seriesName}: ${value}` :
+          return (this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES) ? `Anomaly Amplitude: ${params.datum[params.xKey]} °F<br>${seriesName}: ${value}` :
                                     `Number of ${seriesName} <br>with duration ${params.datum[params.xKey]} hrs: ${value}`;
         },
       },

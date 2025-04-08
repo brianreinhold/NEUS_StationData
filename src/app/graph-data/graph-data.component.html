@@ -6,7 +6,9 @@
     <input id="fileInput" type="file" (change)="onFileSelected($event)" class="hidden-input" />
   </div>
 
-  <h2 *ngIf="weatherDataService.hourlyData.length > 0 && dataType !== weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE" class="header-two">Hourlies from
+  <h2 *ngIf="weatherDataService.hourlyData.length > 0 && dataType === weatherDataService.RAW_DATA" class="header-two">Hourlies from
+    {{getDate(startIndex)}} to {{getDate(endIndex)}}</h2>
+  <h2 *ngIf="weatherDataService.hourlyData.length > 0 && dataType === weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE" class="header-two">Deviations from normal from
     {{getDate(startIndex)}} to {{getDate(endIndex)}}</h2>
   <h2 *ngIf="weatherDataService.hourlyData.length > 0 && dataType === weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE" class="header-two">Days from
     {{getDate(startIndex)}} to {{getDate(endIndex)}}</h2>
@@ -17,10 +19,11 @@
            use the (input) event instead of (change). The (input) event fires every time the user 
            modifies the input value, regardless of whether they press enter or change focus. -->
       <input type="number" [(ngModel)]="hrs" class="custom-button" (change)="onPageSizeUpdate($event)" />
+      <label class='custom-label' >hrs/page&nbsp;&nbsp;</label>
       <button class="move" (click)="moveInData('pageleft')">&#9664; {{getPage()}}</button>
       <button class="move" (click)="moveInData('dayleft')">&#9664; {{getDay()}}</button>
       <button class="move" (click)="moveInData('hrleft')">&#9664; {{getHr()}}</button>
-      <label class='custom-label' for="startIndex">&nbsp;Start Date: {{getDate(startIndex)}}&nbsp;</label>
+      <label class='custom-label' >&nbsp;Start Date: {{getDate(startIndex)}}&nbsp;</label>
       <button class="move" (click)="moveInData('hrright')">&#9654; {{getHr()}}</button>
       <button class="move" (click)="moveInData('dayright')">&#9654; {{getDay()}}</button>
       <button class="move" (click)="moveInData('pageright')">&#9654; {{getPage()}}</button>

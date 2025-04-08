@@ -129,10 +129,12 @@ export class WeatherDataService {
   AUT: number = 15;
   ANN: number = 16;
 
-  PLOT_DEVIATIONS: string = 'plotDeviations'
+  ANOMALY_AMPLITUDES: string = 'plotDeviations'
   PLOT_MONTHLY_MEANS: string = 'plotMonthlyMeans';
   PLOT_N_YEAR_MONTHLY_MEANS: string = 'plotNyearMonthlyMeans'
-  PERSISTENT_ANOMALIES: string = 'persistentAnomalies'
+  ANOMALY_DURATIONS_90YR: string = 'anomalyLen90'
+  ANOMALY_DURATIONS_30YR: string = 'anomalyLen30'
+  ANOMALY_DURATIONS_SEASON_30YR: string = 'anomalyLenSeason30'
   RAW_DATA: string = 'rawData';
 
   REMOVE_90_YEAR_SEASONAL_CYCLE: string = 'remove90cycle';
@@ -197,12 +199,15 @@ export class WeatherDataService {
   // The first [] indexes the array of Point objects. The second [] addresses a given Point object
   // There will be  an odd number of Point objects giving the deviations: -3, -2, -1, 0, 1, 2, 3  Note the center value!
 
-  persistentAnomalies: PersistentAnomalies = {
+  anomalyLen90: PersistentAnomalies = {
     anomalies: [],
     threshold: 0
   };
   positiveAnomalyDistribution: Point[] = [];
   negativeAnomalyDistribution: Point[] = [];
+
+  positiveAnomalyDistributions: Point[][] = Array.from({ length: 12 }, () => []);
+  negativeAnomalyDistributions: Point[][] = Array.from({ length: 12 }, () => []);
 
   constructor() 
   {
@@ -894,7 +899,7 @@ export class WeatherDataService {
     }
   }
 
-  computePeristentAnomalies(threshold: number): void
+  computeAnomalyDurations(threshold: number, startDate: string, endDate: string): void
   {
     this.computeHourlyDataSeasonalMeanRemoved();
     let anomalies: PersistentAnomaly[] = [];
@@ -903,24 +908,26 @@ export class WeatherDataService {
 
     let countingPositive: boolean = false;
     let countingNegative: boolean = false;
-    let startDate: string = '';
-    let startIndex: number = 0;
+    let startIndex: number = this.getIndexFromDate(startDate);
+    let endIndex: number = this.getIndexFromDate(endDate);
+    let eventDate: string = '';
+    let eventIndex: number = startIndex;
 
     let negThreshold: number = threshold !== 0 ? -threshold : -1;
 
-    for (let index: number = 0; index < this.hourlyData.length; index++)
+    for (let index: number = startIndex; index < endIndex; index++)
     {
       if (isNaN(this.hourlyAnomalies[index].temperature))
       {
         if (countingNegative)
         {
-          anomalies.push(this.tallyPersistentAnomaly(negativeCount, false, startIndex, startDate));
+          anomalies.push(this.tallyPersistentAnomaly(negativeCount, false, eventIndex, eventDate));
           countingNegative = false;
           negativeCount = 0;
         }
         else if (countingPositive)
         {
-          anomalies.push(this.tallyPersistentAnomaly(positiveCount, true, startIndex, startDate));
+          anomalies.push(this.tallyPersistentAnomaly(positiveCount, true, eventIndex, eventDate));
           countingPositive = false;
           positiveCount = 0;
         }
@@ -931,48 +938,47 @@ export class WeatherDataService {
       {
         if (countingNegative)
         {
-          anomalies.push(this.tallyPersistentAnomaly(negativeCount, false, startIndex, startDate));
+          anomalies.push(this.tallyPersistentAnomaly(negativeCount, false, eventIndex, eventDate));
           countingNegative = false;
           negativeCount = 0;
         }
         countingPositive = true;
-        startDate = this.hourlyAnomalies[index].date;
-        startIndex = index;
+        eventDate = this.hourlyAnomalies[index].date;
+        eventIndex = index;
         positiveCount++;
       }
       else if (this.hourlyAnomalies[index].temperature <= negThreshold)
       {
         if (countingPositive)
         {
-          anomalies.push(this.tallyPersistentAnomaly(positiveCount, true, startIndex, startDate));
+          anomalies.push(this.tallyPersistentAnomaly(positiveCount, true, eventIndex, eventDate));
           countingPositive = false;
           positiveCount = 0;
         }
         countingNegative = true;
-        startDate = this.hourlyAnomalies[index].date;
-        startIndex = index;
+        eventDate = this.hourlyAnomalies[index].date;
+        eventIndex = index;
         negativeCount++;
       }
       else
       {
         if (countingPositive)
         {
-          anomalies.push(this.tallyPersistentAnomaly(positiveCount, true, startIndex, startDate));
+          anomalies.push(this.tallyPersistentAnomaly(positiveCount, true, eventIndex, eventDate));
           countingPositive = false;
           positiveCount = 0;
         }
         else if (countingNegative)
         {
-          anomalies.push(this.tallyPersistentAnomaly(negativeCount, false, startIndex, startDate));
+          anomalies.push(this.tallyPersistentAnomaly(negativeCount, false, eventIndex, eventDate));
           countingNegative = false;
           negativeCount = 0;
         }
       }
     }
-    this.persistentAnomalies.anomalies = anomalies;
-    this.persistentAnomalies.threshold = threshold;
+    this.anomalyLen90.anomalies = anomalies;
+    this.anomalyLen90.threshold = threshold;
     console.log('Persistent Anomalies computed for threshold: ' + threshold);
-    this.computePersistentAnomalyDistribution();
   }
 
   tallyPersistentAnomaly(count: number, sign: boolean, startIndex: number, startDate: string): PersistentAnomaly
@@ -988,14 +994,13 @@ export class WeatherDataService {
     return persistentAnomaly;
   }
 
-
-  computePersistentAnomalyDistribution(): void
+  computeAnomalyDurationDistribution(): void
   {
     // Find the longest duration:
     let longest: number = 0;
-    for (let i: number = 0; i < this.persistentAnomalies.anomalies.length; i++)
+    for (let i: number = 0; i < this.anomalyLen90.anomalies.length; i++)
     {
-      if (this.persistentAnomalies.anomalies[i].duration > longest) longest = this.persistentAnomalies.anomalies[i].duration;
+      if (this.anomalyLen90.anomalies[i].duration > longest) longest = this.anomalyLen90.anomalies[i].duration;
     }
     longest++;
     this.positiveAnomalyDistribution = Array.from({ length: longest }, () => ({
@@ -1011,10 +1016,10 @@ export class WeatherDataService {
       this.positiveAnomalyDistribution[k].x = k;
       this.negativeAnomalyDistribution[k].x = k;
     }
-    for (let i: number = 0; i < this.persistentAnomalies.anomalies.length; i++)
+    for (let i: number = 0; i < this.anomalyLen90.anomalies.length; i++)
     {
-      let duration: number = this.persistentAnomalies.anomalies[i].duration;
-      if (this.persistentAnomalies.anomalies[i].sign) 
+      let duration: number = this.anomalyLen90.anomalies[i].duration;
+      if (this.anomalyLen90.anomalies[i].sign) 
       {
         this.positiveAnomalyDistribution[duration].y++;
         this.positiveAnomalyDistribution[duration].x = duration;
@@ -1034,6 +1039,20 @@ export class WeatherDataService {
       if (this.negativeAnomalyDistribution[x].y === 0) this.negativeAnomalyDistribution[x].y = 0.8; // So I can use log
     }
     console.log('Persistent Anomaly Distribtion computed');
+  }
+
+  getAnomalyDistributions(threshold: number, startDates: string[], endDates: string[])
+  {
+    let length: number = startDates.length;
+    if (startDates.length > 12) length = 12; // I have only made 12 places
+    
+    for (let i: number = 0; i < length; i++)
+    {
+      this.computeAnomalyDurations(threshold, startDates[i], endDates[i]);
+      this.computeAnomalyDurationDistribution();
+      this.positiveAnomalyDistributions[i] = this.positiveAnomalyDistribution.map(point => ({ ...point })); // Make a deep copy (clone)
+      this.negativeAnomalyDistributions[i] = this.negativeAnomalyDistribution.map(point => ({ ...point }));
+    }
   }
 }
 

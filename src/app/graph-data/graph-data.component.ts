@@ -86,7 +86,7 @@ export class GraphDataComponent implements AfterViewInit{
       { value: this.weatherDataService.RAW_DATA, label: 'Raw data' },
       { value: this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE, label: 'Remove 90-year seasonal cycle' },
       { value: this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE, label: '90-year seasonal cycle' },
-      { value: this.weatherDataService.PLOT_DEVIATIONS, label: 'Deviations/Means' },
+      { value: this.weatherDataService.ANOMALY_AMPLITUDES, label: 'Means, Anomaly amplitudes and durations' },
     ];
   }
 
@@ -301,7 +301,7 @@ export class GraphDataComponent implements AfterViewInit{
     if (selectedValue) 
     {
       console.log('Selected value:', selectedValue);
-      if (selectedValue === this.weatherDataService.PLOT_DEVIATIONS)
+      if (selectedValue === this.weatherDataService.ANOMALY_AMPLITUDES)
       {
         this.weatherDataService.compute90YearSeasonalCycle();
         this.router.navigate(['/graph-deviations'])
