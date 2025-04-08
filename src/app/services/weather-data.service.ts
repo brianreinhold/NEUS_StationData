@@ -139,6 +139,7 @@ export class WeatherDataService {
 
   REMOVE_90_YEAR_SEASONAL_CYCLE: string = 'remove90cycle';
   PLOT_90_YEAR_SEASONAL_CYCLE: string = 'plot90cycle';
+  PLOT_30_YEAR_SEASONAL_CYCLES: string = 'plot30cycle';
 
   COLORS: string[] = [
     'rgb(0, 120, 255)',
@@ -181,12 +182,17 @@ export class WeatherDataService {
   ]
 
   hourlyData: HourlyData[] = [];  // This is the raw data imported from the cvs file
-  hourlyAnomalies: HourlyData[] = [];
-  weatherData: HourlyData[] = [];
-  seasonalData90: HourlyData[] = [];  // This is the 90-day seasonal cycle
-  seasonalData90Offset: HourlyData[] = []; // This is the raw data with the 90-year seasonal cycle removed with an offset subtracted
-                                           // This array is only used when generating a plot.
+  hourlyAnomalies: HourlyData[] = []; // This is the raw data with the 90-year seasonal cycle removed
+
+  weatherData: HourlyData[] = []; // This array is only used when generating a plot
+
+  seasonalData90: HourlyData[] = [];  // This is the 90-year seasonal cycle
+  seasonalData90Offset: HourlyData[] = [];  // This array is only used when generating a plot of the 90-year seasonal cycle
   seasonalData90Done: boolean = false; // Indicates whether the seasonal cycle has been calculated
+
+  seasonalData30: HourlyData[][] =  Array.from({ length: 3 }, () => []);  // This is the 30-year seasonal cycles
+  seasonalData30Offset: HourlyData[][] = Array.from({ length: 3 }, () => []); // This array is only used when generating a plot.
+  seasonalData30Done: boolean = false; // Indicates whether the 30-year seasonal cycles have been calculated
 
   deviationRange: number = 70;   // This is the range of the deviations shown in the plot (range from -deviationRange to +deviationRange)
   monthlySeries: MonthlySeries[] = [];  // This is the array of values of averages by month, season, and year
@@ -523,6 +529,86 @@ export class WeatherDataService {
       this.seasonalData90[dayIndex].windSpeed = windArray[dayIndex];
     }
     this.seasonalData90Done = true;
+    console.log("Seasonal cycle computed");
+  }
+
+
+  compute30YearSeasonalCycles(): void
+  {
+    if (this.seasonalData30Done) return;  // Already computed!
+    // There are 8760 hrs in a year and 8784 hrs in a leap year
+    // A leap year is given by a year where mod(year, 4) = 0 (the year is evenly divisible by 4)
+    if (this.hourlyData.length === 0) return;   // Data file has not yet been loaded
+
+    let startYear: number[] = [1935, 1965, 1995];
+    let startDate: string[] = ['1/1/1935', '1/1/1965', '1/1/1995'];
+
+    let seriesIndex: number = 0;
+    let year: number = 1935;  // First year of data
+    let dayIndex: number = 0; // First day of the year
+
+    let tempCount: number[] = new Array(365).fill(0);
+    let windCount: number[] = new Array(365).fill(0);
+  
+    for (let cycle: number = 0; cycle < 3; cycle++)
+    {
+      seriesIndex = this.getIndexFromDate(startDate[cycle]);
+      year = startYear[cycle];
+      for ( let m: number = 0; m < 30; m++)
+      {
+        // Diagnostic to check that everything is still in sync  - gotta handle leap years and missing data
+        //console.log("Doing year " + m + " Start date: " + this.hourlyData[seriesIndex].date);
+        let isLeapYear: boolean = (year % 4) === 0 ? true : false;
+        for (dayIndex = 0; dayIndex < 365; dayIndex++)
+        {
+          let sum_over_hrs_per_day_temp: number = 0;
+          let sum_over_hrs_per_day_wind: number = 0;
+          for ( let j: number  = 0; j < 24; j++)
+          {
+            if (!isNaN( this.hourlyData[seriesIndex].temperature)) 
+            {
+              sum_over_hrs_per_day_temp = sum_over_hrs_per_day_temp + this.hourlyData[seriesIndex].temperature;
+              tempCount[dayIndex]++;
+            }
+            if (!isNaN( this.hourlyData[seriesIndex].windSpeed)) 
+            {
+              sum_over_hrs_per_day_wind = sum_over_hrs_per_day_wind + this.hourlyData[seriesIndex].windSpeed;
+              windCount[dayIndex]++;
+            }
+            seriesIndex = seriesIndex + 1;
+          }
+          this.seasonalData30[cycle][dayIndex].date = String(dayIndex + 1);
+          this.seasonalData30[cycle][dayIndex].temperature = this.seasonalData90[dayIndex].temperature + sum_over_hrs_per_day_temp;
+          this.seasonalData30[cycle][dayIndex].windSpeed = this.seasonalData90[dayIndex].windSpeed + sum_over_hrs_per_day_wind;
+          //console.log('sum_over_hrs_per_day for day ' + dayIndex + ": " + sum_over_hrs_per_day + ' ' + this.seasonalData90[dayIndex]);
+        }
+        if (isLeapYear) // If a leap year skip the last day of the year
+        {
+          seriesIndex = seriesIndex + 24;
+        }
+        year = year + 1;
+      }
+
+      // Computing the average
+      let tempArray: number[] = [];
+      let windArray: number[] = [];
+      for (dayIndex = 0; dayIndex < 365; dayIndex++)
+      {
+        this.seasonalData30[cycle][dayIndex].temperature = this.seasonalData30[cycle][dayIndex].temperature / tempCount[dayIndex];  // 24 * 30 if all hrs present each day
+        this.seasonalData30[cycle][dayIndex].windSpeed = this.seasonalData30[cycle][dayIndex].windSpeed / windCount[dayIndex];
+        tempArray.push(this.seasonalData30[cycle][dayIndex].temperature);
+        windArray.push(this.seasonalData30[cycle][dayIndex].windSpeed);
+        //console.log("Average temperature for day " + this.seasonalData90[dayIndex].date + ": " + this.seasonalData90[dayIndex].temperature);
+      }
+      tempArray = this.periodicRunningAverage(tempArray, 365, 20);
+      windArray = this.periodicRunningAverage(windArray, 365, 30);
+      for (dayIndex = 0; dayIndex < 365; dayIndex++)
+      {
+        this.seasonalData30[cycle][dayIndex].temperature = tempArray[dayIndex];
+        this.seasonalData30[cycle][dayIndex].windSpeed = windArray[dayIndex];
+      }
+      this.seasonalData30Done = true;
+    }
     console.log("Seasonal cycle computed");
   }
 

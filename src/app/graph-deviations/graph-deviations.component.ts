@@ -43,6 +43,7 @@ export class GraphDeviationsComponent implements AfterViewInit
       { value: this.weatherDataService.ANOMALY_DURATIONS_90YR, label: '90-year Anomaly Duration Distributions' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_30YR, label: '30-year Anomaly Duration Distributions' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_SEASON_30YR, label: '30-year Anomaly Duration Distributions by season' },
+      { value: this.weatherDataService.PLOT_30_YEAR_SEASONAL_CYCLES, label: '30-year seasonal cycles' },
       { value: this.weatherDataService.RAW_DATA, label: 'Data plots' },
     ];
     this.startRange = 0;
@@ -108,6 +109,10 @@ export class GraphDeviationsComponent implements AfterViewInit
     if (this.dataType === this.weatherDataService.ANOMALY_DURATIONS_SEASON_30YR)
     {
       return '30-year Anomaly Duration Distributions by Season';
+    }
+    if (this.dataType === this.weatherDataService.PLOT_30_YEAR_SEASONAL_CYCLES)
+    {
+      return '30-year Seasonal Cycles';
     }
     return '';
   }

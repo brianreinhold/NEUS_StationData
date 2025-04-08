@@ -131,6 +131,27 @@ export class GraphDataComponent implements AfterViewInit{
     this.updateRange(this.startIndex, this.startIndex + this.hrs);
   }
 
+    /**
+   * Gets the header text to appear at the top of the page depending upon what one is looking at
+   * @returns header text string
+   */
+    getHeader(): string
+    {
+      if (this.dataType === this.weatherDataService.RAW_DATA)
+      {
+        return 'Hourlies from ' + this.getDate(this.startIndex) + ' to ' + this.getDate(this.endIndex);
+      }
+      if (this.dataType === this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE)
+      {
+        return 'Deviations from normal from ' + this.getDate(this.startIndex) + ' to ' + this.getDate(this.endIndex);
+      }
+      if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE)
+      {
+        return 'Days from ' + this.getDate(this.startIndex) + ' to ' + this.getDate(this.endIndex);
+      }
+      return '';
+    }
+
   displayData(): void
   {
     // Load weather data
