@@ -398,6 +398,7 @@ export class GraphDataComponent implements AfterViewInit{
       for (let i: number = 0; i < this.weatherDataService.seasonalData90Offset.length; i++)
       {
         this.weatherDataService.seasonalData90Offset[i].temperature = this.weatherDataService.seasonalData90Offset[i].temperature - this.offset;
+        this.weatherDataService.seasonalData90Offset[i].date = this.weatherDataService.getDate(i + 1);
       }
       this.generateChart(this.weatherDataService.seasonalData90Offset);
       this.cdr.detectChanges();
@@ -448,21 +449,6 @@ export class GraphDataComponent implements AfterViewInit{
         this.weatherDataService.weatherData[i].temperature = this.weatherDataService.hourlyAnomalies[this.startIndex + i].temperature;
         this.weatherDataService.weatherData[i].windSpeed = this.weatherDataService.hourlyAnomalies[this.startIndex + i].windSpeed;
       }
-
-      // for (let i: number = 0; i < this.weatherDataService.weatherData.length; i++)
-      // {
-      //   const dateStrs: string[] = this.weatherDataService.weatherData[i].date.split('/');
-      //   //console.log("Date strings: " + dateStrs);
-      //   const day: number = Number(dateStrs[1]);
-      //   const month: number = Number(dateStrs[0]);
-      //   const dayOfYear: number = day + daysToStartOfMonth[month - 1] - 1;
-      //   //console.log("Day of year: " + (dayOfYear + 1));
-
-      //   this.weatherDataService.weatherData[i].temperature = this.weatherDataService.weatherData[i].temperature - 
-      //                                                         this.weatherDataService.seasonalData90[dayOfYear].temperature;
-      //   this.weatherDataService.weatherData[i].windSpeed = this.weatherDataService.weatherData[i].windSpeed - 
-      //                                                         this.weatherDataService.seasonalData90[dayOfYear].windSpeed;
-      // }
     }
   }
 

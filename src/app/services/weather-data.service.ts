@@ -89,6 +89,11 @@ export interface PersistentAnomaly
   sign: boolean;      // true = positive anomaly false = negative anomaly
   startIndex: number; // The index of the anomaly start
   startDate: string;  // The date of the anomaly start
+  season: number;     // What season the anomaly is in:
+                      //    WINTER: number = 0; 
+                      //    SPRING: number = 1;
+                      //    SUMMER: number = 2;
+                      //    FALL: number = 3;
 }
 
 export interface PersistentAnomalies
@@ -97,11 +102,6 @@ export interface PersistentAnomalies
   threshold: number;
 }
 
-
-// Winter: Dec 20 - Mar 22  92
-// Spring: Mar 23 - Jun 6   
-// Summer: Jun 7 - Sept 7   92
-// Fall: Sept 8 - Dec 19
 export const daysToStartOfMonth: number[] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
 export const daysPerMonth: number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
@@ -111,37 +111,53 @@ export const daysPerMonth: number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 3
 })
 export class WeatherDataService {
 
-  JAN: number = 0;
-  FEB: number = 1;
-  MAR: number = 2;
-  APR: number = 3;
-  MAY: number = 4;
-  JUN: number = 5;
-  JUL: number = 6;
-  AUG: number = 7;
-  SEP: number = 8;
-  OCT: number = 9;
-  NOV: number = 10;
-  DEC: number = 11;
-  WIN: number = 12;
-  SPR: number = 13;
-  SUM: number = 14;
-  AUT: number = 15;
-  ANN: number = 16;
+  // Seasons definitions:
+  // Winter: Dec 20 - Mar 22  92
+  // Spring: Mar 23 - Jun 6   
+  // Summer: Jun 7 - Sept 7   92
+  // Fall: Sept 8 - Dec 19
 
-  ANOMALY_AMPLITUDES: string = 'plotDeviations'
-  PLOT_MONTHLY_MEANS: string = 'plotMonthlyMeans';
-  PLOT_N_YEAR_MONTHLY_MEANS: string = 'plotNyearMonthlyMeans'
-  ANOMALY_DURATIONS_90YR: string = 'anomalyLen90'
-  ANOMALY_DURATIONS_30YR: string = 'anomalyLen30'
-  ANOMALY_DURATIONS_SEASON_30YR: string = 'anomalyLenSeason30'
-  RAW_DATA: string = 'rawData';
+  // Seasons codes:
+  readonly WINTER: number = 0;    // Effectively makes it a 'const'
+  readonly SPRING: number = 1;
+  readonly SUMMER: number = 2;
+  readonly FALL: number = 3;
 
-  REMOVE_90_YEAR_SEASONAL_CYCLE: string = 'remove90cycle';
-  PLOT_90_YEAR_SEASONAL_CYCLE: string = 'plot90cycle';
-  PLOT_30_YEAR_SEASONAL_CYCLES: string = 'plot30cycle';
+  readonly JAN: number = 0;
+  readonly FEB: number = 1;
+  readonly MAR: number = 2;
+  readonly APR: number = 3;
+  readonly MAY: number = 4;
+  readonly JUN: number = 5;
+  readonly JUL: number = 6;
+  readonly AUG: number = 7;
+  readonly SEP: number = 8;
+  readonly OCT: number = 9;
+  readonly NOV: number = 10;
+  readonly DEC: number = 11;
+  readonly WIN: number = 12;
+  readonly SPR: number = 13;
+  readonly SUM: number = 14;
+  readonly AUT: number = 15;
+  readonly ANN: number = 16;
 
-  COLORS: string[] = [
+  readonly ANOMALY_AMPLITUDES: string = 'plotDeviations'
+  readonly PLOT_MONTHLY_MEANS: string = 'plotMonthlyMeans';
+  readonly PLOT_N_YEAR_MONTHLY_MEANS: string = 'plotNyearMonthlyMeans'
+  readonly PLOT_MONTHLY_MEAN_WINDS: string = 'plotMonthlyMeanWinds';
+  readonly PLOT_N_YEAR_MONTHLY_MEAN_WINDS: string = 'plotNyearMonthlyMeanWinds'
+  readonly ANOMALY_DURATIONS_90YR: string = 'anomalyLen90'
+  readonly ANOMALY_DURATIONS_30YR: string = 'anomalyLen30'
+  readonly ANOMALY_DURATIONS_SEASON_90YR: string = 'anomalyLenSeason90'
+  readonly ANOMALY_DURATIONS_SEASON_30YR: string = 'anomalyLenSeason30'
+  readonly RAW_DATA: string = 'rawData';
+
+  readonly REMOVE_90_YEAR_SEASONAL_CYCLE: string = 'remove90cycle';
+  readonly PLOT_90_YEAR_SEASONAL_CYCLE: string = 'plot90cycle';
+  readonly PLOT_SEASONAL_CYCLES: string = 'plot30cycle';
+  readonly PLOT_SEASONAL_CYCLES_WIND: string = 'plot30cycleWind';
+
+  readonly COLORS: string[] = [
     'rgb(0, 120, 255)',
     'rgb(0, 0, 255)', 
     'rgb(0, 120, 170)',
@@ -161,7 +177,7 @@ export class WeatherDataService {
     'rgb(0, 0, 0)',
   ];
 
-  LABELS: string[] = [
+  readonly LABELS: string[] = [
     'January',
     'February',
     'March',
@@ -209,11 +225,21 @@ export class WeatherDataService {
     anomalies: [],
     threshold: 0
   };
+
+  // For 90-year period
   positiveAnomalyDistribution: Point[] = [];
   negativeAnomalyDistribution: Point[] = [];
+  positiveAnomalyDistributionSeason: Point[][] = Array.from({ length: 4 }, () => []);
+  negativeAnomalyDistributionSeason: Point[][] = Array.from({ length: 4 }, () => []);
 
+  // For 30 year periods
   positiveAnomalyDistributions: Point[][] = Array.from({ length: 12 }, () => []);
   negativeAnomalyDistributions: Point[][] = Array.from({ length: 12 }, () => []);
+
+  anomalyLen90Season: PersistentAnomalies[] = [{anomalies: [], threshold: 0}, 
+                                         {anomalies: [], threshold: 0}, 
+                                         {anomalies: [], threshold: 0}, 
+                                         {anomalies: [], threshold: 0}];
 
   constructor() 
   {
@@ -230,6 +256,21 @@ export class WeatherDataService {
         weather: []
       }
       this.seasonalData90.push(seasonalDataDay);
+    }
+    for (let j: number = 0; j < 3; j++)
+    {
+      for (let i: number = 0; i < 365; i++)
+      {
+        let seasonalDataDay: HourlyData = 
+        {
+          date: '',
+          temperature: 0,
+          windDirection: WindDirection.West,
+          windSpeed: 0,
+          weather: []
+        }
+        this.seasonalData30[j].push(seasonalDataDay);
+      }
     }
   }
 
@@ -262,7 +303,7 @@ export class WeatherDataService {
             date: columns[0],
             temperature: Number(columns[1]) !== undefined ? Number(columns[1]) : NaN,
             windDirection: this.getWindDirection(columns[2]),
-            windSpeed: (columns[3] !== 'NULL' || columns[3] !== undefined) ? Number(columns[3]) : 0,
+            windSpeed: (columns[3] !== 'NULL' || columns[3] !== undefined) ? Number(columns[3]) : (columns[3] === 'NULL') ? 0 : NaN,
             weather: this.getWeatherTypes(columns[4]),
           };
           this.hourlyData.push(data);
@@ -454,7 +495,6 @@ export class WeatherDataService {
 
 
   //=============================== COMPUTING DEVIATIONS, MEANS, ETC.
-
   /**
    * 
    * @returns nothing
@@ -473,43 +513,40 @@ export class WeatherDataService {
     let tempCount: number[] = new Array(365).fill(0);
     let windCount: number[] = new Array(365).fill(0);
   
-    //while( seriesIndex < this.hourlyData.length)
-    //{
-      for ( let m: number = 0; m < 90; m++)
+    for ( let m: number = 0; m < 90; m++)
+    {
+      // Diagnostic to check that everything is still in sync  - gotta handle leap years and missing data
+      //console.log("Doing year " + m + " Start date: " + this.hourlyData[seriesIndex].date);
+      let isLeapYear: boolean = (year % 4) === 0 ? true : false;
+      for (dayIndex = 0; dayIndex < 365; dayIndex++)
       {
-        // Diagnostic to check that everything is still in sync  - gotta handle leap years and missing data
-        //console.log("Doing year " + m + " Start date: " + this.hourlyData[seriesIndex].date);
-        let isLeapYear: boolean = (year % 4) === 0 ? true : false;
-        for (dayIndex = 0; dayIndex < 365; dayIndex++)
+        let sum_over_hrs_per_day_temp: number = 0;
+        let sum_over_hrs_per_day_wind: number = 0;
+        for ( let j: number  = 0; j < 24; j++)
         {
-          let sum_over_hrs_per_day_temp: number = 0;
-          let sum_over_hrs_per_day_wind: number = 0;
-          for ( let j: number  = 0; j < 24; j++)
+          if (!isNaN( this.hourlyData[seriesIndex].temperature)) 
           {
-            if (!isNaN( this.hourlyData[seriesIndex].temperature)) 
-            {
-              sum_over_hrs_per_day_temp = sum_over_hrs_per_day_temp + this.hourlyData[seriesIndex].temperature;
-              tempCount[dayIndex]++;
-            }
-            if (!isNaN( this.hourlyData[seriesIndex].windSpeed)) 
-            {
-              sum_over_hrs_per_day_wind = sum_over_hrs_per_day_wind + this.hourlyData[seriesIndex].windSpeed;
-              windCount[dayIndex]++;
-            }
-            seriesIndex = seriesIndex + 1;
+            sum_over_hrs_per_day_temp = sum_over_hrs_per_day_temp + this.hourlyData[seriesIndex].temperature;
+            tempCount[dayIndex]++;
           }
-          this.seasonalData90[dayIndex].date = String(dayIndex + 1);
-          this.seasonalData90[dayIndex].temperature = this.seasonalData90[dayIndex].temperature + sum_over_hrs_per_day_temp;
-          this.seasonalData90[dayIndex].windSpeed = this.seasonalData90[dayIndex].windSpeed + sum_over_hrs_per_day_wind;
-          //console.log('sum_over_hrs_per_day for day ' + dayIndex + ": " + sum_over_hrs_per_day + ' ' + this.seasonalData90[dayIndex]);
+          if (!isNaN( this.hourlyData[seriesIndex].windSpeed)) 
+          {
+            sum_over_hrs_per_day_wind = sum_over_hrs_per_day_wind + this.hourlyData[seriesIndex].windSpeed;
+            windCount[dayIndex]++;
+          }
+          seriesIndex = seriesIndex + 1;
         }
-        if (isLeapYear) // If a leap year skip the last day of the year
-        {
-          seriesIndex = seriesIndex + 24;
-        }
-        year = year + 1;
+        this.seasonalData90[dayIndex].date = String(dayIndex + 1);
+        this.seasonalData90[dayIndex].temperature = this.seasonalData90[dayIndex].temperature + sum_over_hrs_per_day_temp;
+        this.seasonalData90[dayIndex].windSpeed = this.seasonalData90[dayIndex].windSpeed + sum_over_hrs_per_day_wind;
+        //console.log('sum_over_hrs_per_day for day ' + dayIndex + ": " + sum_over_hrs_per_day + ' ' + this.seasonalData90[dayIndex]);
       }
-    //}
+      if (isLeapYear) // If a leap year skip the last day of the year
+      {
+        seriesIndex = seriesIndex + 24;
+      }
+      year = year + 1;
+    }
     // Computing the average
     let tempArray: number[] = [];
     let windArray: number[] = [];
@@ -546,12 +583,11 @@ export class WeatherDataService {
     let seriesIndex: number = 0;
     let year: number = 1935;  // First year of data
     let dayIndex: number = 0; // First day of the year
-
-    let tempCount: number[] = new Array(365).fill(0);
-    let windCount: number[] = new Array(365).fill(0);
-  
+ 
     for (let cycle: number = 0; cycle < 3; cycle++)
     {
+      let tempCount: number[] = new Array(365).fill(0);
+      let windCount: number[] = new Array(365).fill(0);
       seriesIndex = this.getIndexFromDate(startDate[cycle]);
       year = startYear[cycle];
       for ( let m: number = 0; m < 30; m++)
@@ -578,9 +614,8 @@ export class WeatherDataService {
             seriesIndex = seriesIndex + 1;
           }
           this.seasonalData30[cycle][dayIndex].date = String(dayIndex + 1);
-          this.seasonalData30[cycle][dayIndex].temperature = this.seasonalData90[dayIndex].temperature + sum_over_hrs_per_day_temp;
-          this.seasonalData30[cycle][dayIndex].windSpeed = this.seasonalData90[dayIndex].windSpeed + sum_over_hrs_per_day_wind;
-          //console.log('sum_over_hrs_per_day for day ' + dayIndex + ": " + sum_over_hrs_per_day + ' ' + this.seasonalData90[dayIndex]);
+          this.seasonalData30[cycle][dayIndex].temperature = this.seasonalData30[cycle][dayIndex].temperature + sum_over_hrs_per_day_temp;
+          this.seasonalData30[cycle][dayIndex].windSpeed = this.seasonalData30[cycle][dayIndex].windSpeed + sum_over_hrs_per_day_wind;
         }
         if (isLeapYear) // If a leap year skip the last day of the year
         {
@@ -598,7 +633,8 @@ export class WeatherDataService {
         this.seasonalData30[cycle][dayIndex].windSpeed = this.seasonalData30[cycle][dayIndex].windSpeed / windCount[dayIndex];
         tempArray.push(this.seasonalData30[cycle][dayIndex].temperature);
         windArray.push(this.seasonalData30[cycle][dayIndex].windSpeed);
-        //console.log("Average temperature for day " + this.seasonalData90[dayIndex].date + ": " + this.seasonalData90[dayIndex].temperature);
+        //console.log("Average temperature for day " + this.seasonalData30[cycle][dayIndex].date + ": " + this.seasonalData30[cycle][dayIndex].temperature);
+        
       }
       tempArray = this.periodicRunningAverage(tempArray, 365, 20);
       windArray = this.periodicRunningAverage(windArray, 365, 30);
@@ -606,9 +642,10 @@ export class WeatherDataService {
       {
         this.seasonalData30[cycle][dayIndex].temperature = tempArray[dayIndex];
         this.seasonalData30[cycle][dayIndex].windSpeed = windArray[dayIndex];
+        //console.log("Average temperature for day " + this.seasonalData30[cycle][dayIndex].date + ": " + this.seasonalData30[cycle][dayIndex].temperature);
       }
-      this.seasonalData30Done = true;
     }
+    this.seasonalData30Done = true;
     console.log("Seasonal cycle computed");
   }
 
@@ -644,6 +681,17 @@ export class WeatherDataService {
     return smoothedData;
   }
 
+  getDate(dayOfYear: number): string
+  {
+    for ( let i: number = 0; i < 11; i++)
+    {
+      // Makes a date with month/day
+      if (dayOfYear <= daysToStartOfMonth[i + 1]) return (i + 1) + '/' + (dayOfYear -  daysToStartOfMonth[i]);
+    }
+    // Do December
+    return '12/' +  (dayOfYear -  daysToStartOfMonth[11]) ;
+  }
+
   getIndexFromDate(date: string): number
   {
     const dateStrs: string[] = date.split('/');
@@ -669,6 +717,7 @@ export class WeatherDataService {
     }
   }
 
+  //==================================== AVERAGES
   computeMonthlyAverages(): void
   {
     if (this.monthlySeries.length > 0) return;  // Already done
@@ -685,6 +734,7 @@ export class WeatherDataService {
         let index = this.getIndexFromDate(date);
         // For each day in month
         let missing: number = 0;
+        let windMissing: number = 0;
         for (let day: number = 0; day < daysPerMonth[month]; day++)
         {
           // For each hour in day
@@ -697,14 +747,22 @@ export class WeatherDataService {
             else
             {
               temperatureSum = temperatureSum + this.hourlyData[index].temperature;
+            }
+            if (isNaN(this.hourlyData[index].windSpeed))
+            {
+              windMissing = windMissing + 1;
+            }
+            else
+            {
               windSpeedSum = windSpeedSum + this.hourlyData[index].windSpeed;
             }
+
             index++;
           }
         }
         let monthlyAverage: MonthlyAverage = {
           temperature: temperatureSum / (daysPerMonth[month] * 24 - missing),
-          windSpeed: windSpeedSum / (daysPerMonth[month] * 24),
+          windSpeed: windSpeedSum / (daysPerMonth[month] * 24 - windMissing),
           year: year.toString()
         }
         monthlyAverages.push(monthlyAverage);        
@@ -726,43 +784,40 @@ export class WeatherDataService {
 // Fall: Sept 8 - Dec 19
   computeSeasonalAverages(): void
   {
-    const WINTER: number = 0;
-    const SPRING: number = 1;
-    const SUMMER: number = 2;
-    const FALL: number = 3;
-
     let seasonalAverages: MonthlyAverage[][] = [[], [], [], []];
-    let season: number = WINTER;
+    let season: number = this.WINTER;
     let temperatureSum: number[] = [0, 0, 0, 0];
     let windSpeedSum: number[] = [0, 0, 0, 0];
     let missing: number[] = [0, 0, 0, 0];
+    let missingWind: number[] = [0, 0, 0, 0];
     let count: number[] = [0, 0, 0, 0];
+    let countWind: number[] = [0, 0, 0, 0];
     let newYear: boolean = false;
     let year: number = 1935;
 
     for (let index = 0; index < this.hourlyData.length; index++)
     {
       let date: string = this.hourlyData[index].date;
-      if (date.startsWith("12/20") && season != WINTER)
+      if (date.startsWith("12/20") && season != this.WINTER)
       {
        //console.log("Start winter")
-        season = WINTER;
+        season = this.WINTER;
         newYear = true;
       }
-      else if (date.startsWith("3/23") && season != SPRING)
+      else if (date.startsWith("3/23") && season != this.SPRING)
       {
         //console.log("Start spring")
-        season = SPRING;
+        season = this.SPRING;
       }
-      else if (date.startsWith("6/7") && season != SUMMER)
+      else if (date.startsWith("6/7") && season != this.SUMMER)
       {
         //console.log("Start summer")
-        season = SUMMER;
+        season = this.SUMMER;
       }
-      else if (date.startsWith("9/8") && season != FALL)
+      else if (date.startsWith("9/8") && season != this.FALL)
       {
         //console.log("Start fall")
-        season = FALL;
+        season = this.FALL;
       }
       if (isNaN(this.hourlyData[index].temperature))
       {
@@ -772,17 +827,25 @@ export class WeatherDataService {
       {
         count[season]++;
         temperatureSum[season] = temperatureSum[season] + this.hourlyData[index].temperature;
-        windSpeedSum[season] = windSpeedSum[season]+ this.hourlyData[index].windSpeed;
+      }
+      if (isNaN(this.hourlyData[index].windSpeed))
+      {
+        missingWind[season]++;
+      }
+      else
+      {
+        countWind[season]++;
+        windSpeedSum[season] = windSpeedSum[season] + this.hourlyData[index].windSpeed;
       }
       if (newYear)
       {
         //console.log ("Starting year " + year);
         newYear = false;
-        for (let i = 0; i <= FALL; i++)
+        for (let i = this.WINTER; i <= this.FALL; i++)
         {
           let monthlyAverage: MonthlyAverage = {
             temperature: temperatureSum[i] / (count[i] - missing[i]),
-            windSpeed: windSpeedSum[i] / (count[i] - missing[i]),
+            windSpeed: windSpeedSum[i] / (countWind[i] - missingWind[i]),
             year: year.toString()
           }
           //console.log("Season: " + i + " Count: " + count[i] + " temperature: " + monthlyAverage.temperature);
@@ -791,11 +854,13 @@ export class WeatherDataService {
         temperatureSum = [0, 0, 0, 0];
         windSpeedSum = [0, 0, 0, 0];
         missing = [0, 0, 0, 0];
+        missingWind = [0, 0, 0, 0];
         count = [0, 0, 0, 0];
+        countWind = [0, 0, 0, 0];
         year++;        
       }
     }
-    for (let i = 0; i <= FALL; i++)
+    for (let i = this.WINTER; i <= this.FALL; i++)
     {
       let seasonalSeries: MonthlySeries = {
         averages: seasonalAverages[i],
@@ -892,7 +957,7 @@ export class WeatherDataService {
     this.monthlyRunningMeanSeries.push(monthlySeries);
   }
 
-
+  //==================================== ANOMALY AMPLITUDES
   getDeviations(startIndex: number, numberOfHours: number, arrayIndex: number): number
   {
     if (!this.seasonalData90Done) return 0;
@@ -953,10 +1018,12 @@ export class WeatherDataService {
     return numberOfHours;
   }
 
+  //==================================== Compute the anomaly series
   computeHourlyDataSeasonalMeanRemoved(): void
   {
     if (this.hourlyAnomalies.length === 0)
     {
+      console.log("Calling computeHourlyDataSeasonalMeanRemoved");
       this.hourlyAnomalies = new Array(this.hourlyData.length); // Create the new array of objects
       for (let index: number = 0; index < this.hourlyData.length; index++)
       {
@@ -985,8 +1052,26 @@ export class WeatherDataService {
     }
   }
 
+  //==================================== ANOMALY DURATIONS
+  /**
+   * Create an array of PersistentAnomaly structs. Each struct contains the duration of the anomaly,
+   * the sign (positive or negative, the index in the deviations series and date of the start, and the
+   * season.  The The final array is placed in a PersistentAnomalies struct that contains the array of
+   * PersistentAnomaly structs and the threshold. The results are placed in the PersistentAnomalies 
+   * struct 'anomalyLen90'.
+   * 
+   * If the anomalyLen90.anomalies array has already ben populated, this method returns doing nothing.
+   * 
+   * @param threshold: value above (or below) which an anomaly event is started
+   * @param startDate: The start date in the devication series where we are going to tally anomalies
+   * @param endDate: The end date in the deviation series where we are stopping the anomaly tallying.
+   *                 The entire 90 years is examined if the startDate is 1/1/1935 and the endDate is 3/18/2025
+   * @returns void. But the anomalyLen90 struct is populated with the above results.
+   */
   computeAnomalyDurations(threshold: number, startDate: string, endDate: string): void
   {
+    //if (this.anomalyLen90.anomalies.length > 0) return;  // Already computed.
+    console.log("Calling computeAnomalyDurations");
     this.computeHourlyDataSeasonalMeanRemoved();
     let anomalies: PersistentAnomaly[] = [];
     let positiveCount: number = 0;
@@ -1075,20 +1160,46 @@ export class WeatherDataService {
       duration: count,
       sign: sign,
       startIndex: startIndex,
-      startDate: startDate
+      startDate: startDate,
+      season: this.getSeason(startIndex)
     }
     return persistentAnomaly;
   }
 
-  computeAnomalyDurationDistribution(): void
+  getSeason(index: number): number
   {
+    // Winter: Dec 20 - Mar 22  92 days:    12/20 - 3/22
+    // Spring: Mar 23 - Jun 6               3/23  - 6/6
+    // Summer: Jun 7 - Sept 7   92          6/7   - 9/7
+    // Fall: Sept 8 - Dec 19                9/8   - 12/19
+    let dates: string[] = this.hourlyAnomalies[index].date.split('/');
+    let month: number = Number(dates[0]);
+    let day: number = Number(dates[1]);
+    if (month < 3 || 
+        (month <= 3 && day <= 22) ||
+        (month === 12 && day >= 20)) return this.WINTER;
+    if ((month >= 3 && month < 6) ||
+        (month === 6 && day <= 6)) return this.SPRING;
+    if ((month >= 6 && month < 9) ||
+        (month === 9 && day <= 7)) return this.SUMMER;
+    if ((month >= 9 && month < 12) ||
+        (month === 12 && day <= 19)) return this.FALL;
+    console.error ("Should never see this line!")
+    return -1; // should never happen
+  }
+
+  computeAnomalyDurationDistribution(anomalies: PersistentAnomaly[]): void
+  {
+    console.log("Calling computeAnomalyDurationDistribution");
+
     // Find the longest duration:
     let longest: number = 0;
-    for (let i: number = 0; i < this.anomalyLen90.anomalies.length; i++)
+    for (let i: number = 0; i < anomalies.length; i++)
     {
-      if (this.anomalyLen90.anomalies[i].duration > longest) longest = this.anomalyLen90.anomalies[i].duration;
+      if (anomalies[i].duration > longest) longest = anomalies[i].duration;
     }
     longest++;
+    // Initialize the arrays of Point structs so all 'longest' Point objects have a value
     this.positiveAnomalyDistribution = Array.from({ length: longest }, () => ({
       x: 0,
       y: 0
@@ -1097,45 +1208,83 @@ export class WeatherDataService {
       x: 0,
       y: 0
     }));
+    // Initialize the seasonal arrays
+    for (let i: number = this.WINTER; i <= this.FALL; i++)
+    {
+      this.positiveAnomalyDistributionSeason[i] = Array.from({ length: longest }, () => ({
+        x: 0,
+        y: 0
+      }));
+      this.negativeAnomalyDistributionSeason[i] = Array.from({ length: longest }, () => ({
+        x: 0,
+        y: 0
+      }));
+    }
+    // Set the x-axis value to the anomaly duration
     for (let k: number = 0; k < longest; k++)
     {
       this.positiveAnomalyDistribution[k].x = k;
       this.negativeAnomalyDistribution[k].x = k;
+      for (let i: number = 0; i < 4; i++)
+      {
+        this.positiveAnomalyDistributionSeason[i][k].x = k;
+        this.negativeAnomalyDistributionSeason[i][k].x = k;
+      }
     }
-    for (let i: number = 0; i < this.anomalyLen90.anomalies.length; i++)
+    // Now populate the y-axis value which is the number of anomalies that have duration x
+    for (let i: number = 0; i < anomalies.length; i++)
     {
-      let duration: number = this.anomalyLen90.anomalies[i].duration;
-      if (this.anomalyLen90.anomalies[i].sign) 
+      let duration: number = anomalies[i].duration;
+      if (anomalies[i].sign) 
       {
         this.positiveAnomalyDistribution[duration].y++;
         this.positiveAnomalyDistribution[duration].x = duration;
+        this.positiveAnomalyDistributionSeason[anomalies[i].season][duration].y++;
+        this.positiveAnomalyDistributionSeason[anomalies[i].season][duration].x = duration;
       }
       else
       {
         this.negativeAnomalyDistribution[duration].y++;
         this.negativeAnomalyDistribution[duration].x = duration;
+        this.negativeAnomalyDistributionSeason[anomalies[i].season][duration].y++;
+        this.negativeAnomalyDistributionSeason[anomalies[i].season][duration].x = duration;
       }
     }
     for (let x = 0; x < this.positiveAnomalyDistribution.length; x++)
     {
       if (this.positiveAnomalyDistribution[x].y === 0) this.positiveAnomalyDistribution[x].y = 0.8; // So I can use log
+      for (let m: number = 0; m < 4; m++)
+      {
+        if (this.positiveAnomalyDistributionSeason[m][x].y === 0) this.positiveAnomalyDistributionSeason[m][x].y = 0.8;
+      }
     }
     for (let x = 0; x < this.negativeAnomalyDistribution.length; x++)
     {
       if (this.negativeAnomalyDistribution[x].y === 0) this.negativeAnomalyDistribution[x].y = 0.8; // So I can use log
+      for (let m: number = 0; m < 4; m++)
+      {
+        if (this.negativeAnomalyDistributionSeason[m][x].y === 0) this.negativeAnomalyDistributionSeason[m][x].y = 0.8;
+      }
     }
-    console.log('Persistent Anomaly Distribtion computed');
+    console.log('Persistent Anomaly Distribtions computed.');
+    // console.log('Number of positive anomalies: ' + this.positiveAnomalyDistribution.length);
+    // console.log('Number of negative anomalies: ' + this.negativeAnomalyDistribution.length);
+    // console.log('Number of WINTER positive anomalies: ' + this.positiveAnomalyDistributionSeason[this.WINTER].length);
+    // console.log('Number of WINTER negative anomalies: ' + this.negativeAnomalyDistributionSeason[this.WINTER].length);
+    // console.log('Number of SUMMER positive anomalies: ' + this.positiveAnomalyDistributionSeason[this.SUMMER].length);
+    // console.log('Number of SUMMER negative anomalies: ' + this.negativeAnomalyDistributionSeason[this.SUMMER].length);
   }
 
   getAnomalyDistributions(threshold: number, startDates: string[], endDates: string[])
   {
+    console.log('Calling getAnomalyDistributions');
     let length: number = startDates.length;
     if (startDates.length > 12) length = 12; // I have only made 12 places
     
     for (let i: number = 0; i < length; i++)
     {
       this.computeAnomalyDurations(threshold, startDates[i], endDates[i]);
-      this.computeAnomalyDurationDistribution();
+      this.computeAnomalyDurationDistribution(this.anomalyLen90.anomalies);
       this.positiveAnomalyDistributions[i] = this.positiveAnomalyDistribution.map(point => ({ ...point })); // Make a deep copy (clone)
       this.negativeAnomalyDistributions[i] = this.negativeAnomalyDistribution.map(point => ({ ...point }));
     }
