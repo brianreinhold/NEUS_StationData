@@ -17,10 +17,18 @@
           <input type="number" [(ngModel)]="threshold" class="custom-button custom-number" (change)="onChangeOfThresholdUpdate($event)"/>
           <label class='custom-label' for="startIndex">°F</label>
         </span>
-        <span *ngIf="dataType===weatherDataService.ANOMALY_DURATIONS_30YR">
+        <span *ngIf="dataType===weatherDataService.ANOMALY_DURATIONS_30YR || dataType===weatherDataService.ANOMALY_DURATIONS_SEASON_30YR">
           <label class='custom-label' for="startIndex">Select threshold:</label>
           <input type="number" [(ngModel)]="threshold" class="custom-button custom-number" (change)="onChangeOfThresholdUpdate($event)"/>
-          <label class='custom-label' for="startIndex">°F</label>
+          <label class='custom-label' for="startIndex">°F&nbsp;&nbsp;&nbsp;&nbsp;Seasons:</label>
+          <input type="checkbox" [(ngModel)]="selectSeason[weatherDataService.WINTER]" class="custom-button custom-season" (change)="onChangeOfSeasonUpdate($event)"/>
+          <label  for="startIndex">❄️</label>
+          <input type="checkbox" [(ngModel)]="selectSeason[weatherDataService.SPRING]" class="custom-button custom-season" (change)="onChangeOfSeasonUpdate($event)"/>
+          <label  for="startIndex">🌼</label>
+          <input type="checkbox" [(ngModel)]="selectSeason[weatherDataService.SUMMER]" class="custom-button custom-season" (change)="onChangeOfSeasonUpdate($event)"/>
+          <label  for="startIndex">🌞</label>
+          <input type="checkbox" [(ngModel)]="selectSeason[weatherDataService.FALL]" class="custom-button custom-season" (change)="onChangeOfSeasonUpdate($event)"/>
+          <label  for="startIndex">🍁</label>
         </span>
       </span>
     </div>

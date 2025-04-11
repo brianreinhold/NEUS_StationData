@@ -33,6 +33,11 @@
   width: 4rem;
 }
 
+.custom-season {
+  margin-right: 6px;
+  padding-right: 4px;
+}
+
 .custom-button:hover {
   background-color: rgb(200, 200, 200);
 }

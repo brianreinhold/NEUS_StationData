@@ -177,6 +177,66 @@ export class WeatherDataService {
     'rgb(0, 0, 0)',
   ];
 
+  readonly SEASONS_COLORS: string[] = [
+    'rgb(255, 0, 0)', 
+    'rgb(255, 100, 0)',
+    'rgb(255, 150, 0)', 
+    'rgb(0, 0, 255)', 
+    'rgb(0, 100, 255)',
+    'rgb(0, 150, 255)',
+
+    'rgb(255, 0, 0)', 
+    'rgb(255, 100, 0)',
+    'rgb(255, 150, 0)', 
+    'rgb(0, 0, 255)', 
+    'rgb(0, 100, 255)',
+    'rgb(0, 150, 255)',
+    
+    'rgb(255, 0, 0)', 
+    'rgb(255, 100, 0)',
+    'rgb(255, 150, 0)', 
+    'rgb(0, 0, 255)', 
+    'rgb(0, 100, 255)',
+    'rgb(0, 150, 255)',
+
+    'rgb(255, 0, 0)', 
+    'rgb(255, 100, 0)',
+    'rgb(255, 150, 0)', 
+    'rgb(0, 0, 255)', 
+    'rgb(0, 100, 255)',
+    'rgb(0, 150, 255)',
+  ]
+
+  readonly SEASON_LABELS: string[] = [
+    'Positive Events Winter 1935-1965',
+    'Positive Events Winter 1965-1995',
+    'Positive Events Winter 1995-2025',
+    'Negative Events Winter 1935-1965',
+    'Negative Events Winter 1965-1995',
+    'Negative Events Winter 1995-2025',
+
+    'Positive Events Spring 1935-1965',
+    'Positive Events Spring 1965-1995',
+    'Positive Events Spring 1995-2025',
+    'Negative Events Spring 1935-1965',
+    'Negative Events Spring 1965-1995',
+    'Negative Events Spring 1995-2025',
+
+    'Positive Events Summer 1935-1965',
+    'Positive Events Summer 1965-1995',
+    'Positive Events Summer 1995-2025',
+    'Negative Events Summer 1935-1965',
+    'Negative Events Summer 1965-1995',
+    'Negative Events Summer 1995-2025',
+
+    'Positive Events Fall 1935-1965',
+    'Positive Events Fall 1965-1995',
+    'Positive Events Fall 1995-2025',
+    'Negative Events Fall 1935-1965',
+    'Negative Events Fall 1965-1995',
+    'Negative Events Fall 1995-2025',
+  ]
+
   readonly LABELS: string[] = [
     'January',
     'February',
@@ -216,7 +276,7 @@ export class WeatherDataService {
                                                   // Calculation of n-year running means uses the monthlySeries array and is calculated
                                                   // on the fly when a value of N is selected.
 
-  deviations: Point[][] = Array.from({ length: 10 }, () => []);  // Array of the count of deviations for 10 year periods. The array has
+  deviations: Point[][] = Array.from({ length: 9 }, () => []);  // Array of the count of deviations for 10 year periods. The array has
                                                                  // 9 elements, one for each 10-year period.
   // The first [] indexes the array of Point objects. The second [] addresses a given Point object
   // There will be  an odd number of Point objects giving the deviations: -3, -2, -1, 0, 1, 2, 3  Note the center value!
@@ -233,8 +293,10 @@ export class WeatherDataService {
   negativeAnomalyDistributionSeason: Point[][] = Array.from({ length: 4 }, () => []);
 
   // For 30 year periods
-  positiveAnomalyDistributions: Point[][] = Array.from({ length: 12 }, () => []);
-  negativeAnomalyDistributions: Point[][] = Array.from({ length: 12 }, () => []);
+  positiveAnomalyDistributions: Point[][] = Array.from({ length: 3 }, () => []);
+  negativeAnomalyDistributions: Point[][] = Array.from({ length: 3 }, () => []);
+  positiveAnomalyDistributionsSeason: Point[][][] = new Array(4).fill(null).map(() => new Array(3).fill(null).map(() => []));
+  negativeAnomalyDistributionsSeason: Point[][][] = new Array(4).fill(null).map(() => new Array(3).fill(null).map(() => []));
 
   anomalyLen90Season: PersistentAnomalies[] = [{anomalies: [], threshold: 0}, 
                                          {anomalies: [], threshold: 0}, 
@@ -1279,7 +1341,7 @@ export class WeatherDataService {
   {
     console.log('Calling getAnomalyDistributions');
     let length: number = startDates.length;
-    if (startDates.length > 12) length = 12; // I have only made 12 places
+    if (startDates.length > 3) length = 3; // I have only made 3 places
     
     for (let i: number = 0; i < length; i++)
     {
@@ -1287,6 +1349,23 @@ export class WeatherDataService {
       this.computeAnomalyDurationDistribution(this.anomalyLen90.anomalies);
       this.positiveAnomalyDistributions[i] = this.positiveAnomalyDistribution.map(point => ({ ...point })); // Make a deep copy (clone)
       this.negativeAnomalyDistributions[i] = this.negativeAnomalyDistribution.map(point => ({ ...point }));
+    }
+  }
+
+  getAnomalyDistributionsBySeason(threshold: number, startDates: string[], endDates: string[])
+  {
+    console.log('Calling getAnomalyDistributions');
+    let length: number = startDates.length;
+    if (startDates.length > 3) length = 3;
+    for (let i: number = 0; i < length; i++)
+    {
+      this.computeAnomalyDurations(threshold, startDates[i], endDates[i]);
+      this.computeAnomalyDurationDistribution(this.anomalyLen90.anomalies);
+      for (let k: number = this.WINTER; k <= this.FALL; k++)
+      {
+        this.positiveAnomalyDistributionsSeason[k][i] = this.positiveAnomalyDistributionSeason[k].map(point => ({ ...point })); // Make a deep copy (clone)
+        this.negativeAnomalyDistributionsSeason[k][i] = this.negativeAnomalyDistributionSeason[k].map(point => ({ ...point }));
+      }
     }
   }
 }
