@@ -8,7 +8,10 @@
             {{ option.label }}
           </option>
         </select>
-        <span *ngIf="dataType===weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS || dataType===weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS">
+        <span *ngIf="dataType===weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS || 
+                     dataType===weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS ||
+                     dataType===weatherDataService.PLOT_N_YEAR_VARIANCES ||
+                     dataType===weatherDataService.PLOT_N_YEAR_VARIANCES_WINDS">
           <label class='custom-label' for="startIndex">Select number of years:</label>
           <input type="number" [(ngModel)]="noOfYears" class="custom-button custom-number" (change)="onChangeOfYearsUpdate($event)"/>
         </span>
@@ -18,6 +21,8 @@
           <label class='custom-label' for="startIndex">°F</label>
         </span>
         <span *ngIf="dataType===weatherDataService.ANOMALY_DURATIONS_30YR || dataType===weatherDataService.ANOMALY_DURATIONS_SEASON_30YR">
+          <label class='custom-label' >Upper Range</label>
+          <input type="number" [(ngModel)]="upperRange" class="custom-button custom-number" (change)="onChangeOfRangeUpdate($event)"/>
           <label class='custom-label' for="startIndex">Select threshold:</label>
           <input type="number" [(ngModel)]="threshold" class="custom-button custom-number" (change)="onChangeOfThresholdUpdate($event)"/>
           <label class='custom-label' for="startIndex">°F&nbsp;&nbsp;&nbsp;&nbsp;Seasons:</label>

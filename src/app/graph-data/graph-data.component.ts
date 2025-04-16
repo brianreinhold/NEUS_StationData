@@ -113,6 +113,11 @@ export class GraphDataComponent implements AfterViewInit{
       if (file.name === 'MWOBS Hourly temp_wind_PW 1935_2025.csv') 
       {
         await this.weatherDataService.loadCSVFileFromUserSelection(file);
+        console.log('Weather data loaded into hourlyData');
+        for (let i: number = 0; i < this.weatherDataService.hourlyData.length; i++)
+        {
+          this.weatherDataService.hourlyData[i].season = this.weatherDataService.getSeason(i);
+        }
         this.displayData();
       } 
       else 

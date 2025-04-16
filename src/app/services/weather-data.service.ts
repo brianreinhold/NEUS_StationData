@@ -53,6 +53,7 @@ export interface HourlyData
   windDirection: WindDirection;
   windSpeed: number;
   weather: WeatherType[];
+  season: number;
 }
 
 export interface Point
@@ -104,6 +105,7 @@ export interface PersistentAnomalies
 
 export const daysToStartOfMonth: number[] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
 export const daysPerMonth: number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+export const daysToStartOfSeason: number[] = [354, 82, 158, 220];
 
 
 @Injectable({
@@ -122,6 +124,7 @@ export class WeatherDataService {
   readonly SPRING: number = 1;
   readonly SUMMER: number = 2;
   readonly FALL: number = 3;
+  readonly ANNUAL: number = 4;
 
   readonly JAN: number = 0;
   readonly FEB: number = 1;
@@ -144,8 +147,10 @@ export class WeatherDataService {
   readonly ANOMALY_AMPLITUDES: string = 'plotDeviations'
   readonly PLOT_MONTHLY_MEANS: string = 'plotMonthlyMeans';
   readonly PLOT_N_YEAR_MONTHLY_MEANS: string = 'plotNyearMonthlyMeans'
+  readonly PLOT_N_YEAR_VARIANCES: string = 'plotNyearVar'
   readonly PLOT_MONTHLY_MEAN_WINDS: string = 'plotMonthlyMeanWinds';
   readonly PLOT_N_YEAR_MONTHLY_MEAN_WINDS: string = 'plotNyearMonthlyMeanWinds'
+  readonly PLOT_N_YEAR_VARIANCES_WINDS: string = 'plotNyearVarWinds'
   readonly ANOMALY_DURATIONS_90YR: string = 'anomalyLen90'
   readonly ANOMALY_DURATIONS_30YR: string = 'anomalyLen30'
   readonly ANOMALY_DURATIONS_SEASON_90YR: string = 'anomalyLenSeason90'
@@ -171,8 +176,8 @@ export class WeatherDataService {
     'rgb(60, 115, 170)',
     'rgb(100, 0, 170)',
     'rgb(0, 200, 255)',
-    'rgb(0, 255, 50)',
-    'rgb(255, 255, 0)',
+    'rgb(0, 220, 50)',
+    'rgb(255, 150, 0)',
     'rgb(150, 100, 0)',
     'rgb(0, 0, 0)',
   ];
@@ -275,6 +280,16 @@ export class WeatherDataService {
   monthlyRunningMeanSeries: MonthlySeries[] = []; // This is the array of values of running mean averages by month, season, and year
                                                   // Calculation of n-year running means uses the monthlySeries array and is calculated
                                                   // on the fly when a value of N is selected.
+  average: number[] = [0, 0, 0, 0, 0];   // Array to store seasonal/annual variances for a given period
+  variance: number[] = [0, 0, 0, 0, 0];  // Array to store the season/annual averages for a given period to compute the variance. In theory
+                                      // the average should be zero since we use the hourlAnomalies array. However, that is for the
+                                      // 90-year period so subsets of that array will have non-zero averages. We know that the average
+                                      // temperature increases in the last years so that average over the last 30 years of the 90 year
+                                      // period will be > 0. We will need to subtract these averages in order to compute a reasonable variance.
+  averageWind: number[] = [0, 0, 0, 0, 0];   // Array to store seasonal/annual variances windSpeed
+  varianceWind: number[] = [0, 0, 0, 0, 0];
+
+  seasonalRunningMeanVariances: MonthlySeries[] = []
 
   deviations: Point[][] = Array.from({ length: 9 }, () => []);  // Array of the count of deviations for 10 year periods. The array has
                                                                  // 9 elements, one for each 10-year period.
@@ -315,7 +330,8 @@ export class WeatherDataService {
         temperature: 0,
         windDirection: WindDirection.West,
         windSpeed: 0,
-        weather: []
+        weather: [],
+        season: this.getSeasonForDayOfYear(i)
       }
       this.seasonalData90.push(seasonalDataDay);
     }
@@ -329,11 +345,20 @@ export class WeatherDataService {
           temperature: 0,
           windDirection: WindDirection.West,
           windSpeed: 0,
-          weather: []
+          weather: [],
+          season: this.getSeasonForDayOfYear(i)
         }
         this.seasonalData30[j].push(seasonalDataDay);
       }
     }
+  }
+
+  getSeasonForDayOfYear(index: number): number
+  {
+    return index >= daysToStartOfSeason[this.WINTER] ? this.WINTER : 
+              index >= daysToStartOfSeason[this.FALL] ? this.FALL :
+                index >= daysToStartOfSeason[this.SUMMER] ? this.SUMMER :
+                  index >= daysToStartOfSeason[this.SPRING] ? this.SPRING : this.WINTER;
   }
 
   //================================= READING DATA FROM CVS FILE and LOADING RAW DATA
@@ -367,6 +392,7 @@ export class WeatherDataService {
             windDirection: this.getWindDirection(columns[2]),
             windSpeed: (columns[3] !== 'NULL' || columns[3] !== undefined) ? Number(columns[3]) : (columns[3] === 'NULL') ? 0 : NaN,
             weather: this.getWeatherTypes(columns[4]),
+            season : 0
           };
           this.hourlyData.push(data);
         }
@@ -1019,6 +1045,35 @@ export class WeatherDataService {
     this.monthlyRunningMeanSeries.push(monthlySeries);
   }
 
+  computeSeasonalRunningMeanVariances(noOfYears: number): void
+  {
+    this.seasonalRunningMeanVariances = [{averages: [], month: this.WINTER}, {averages: [], month: this.SPRING},
+                                         {averages: [], month: this.SUMMER}, {averages: [], month: this.FALL},
+                                         {averages: [], month: this.ANNUAL}];
+    let variances: MonthlyAverage[][] = [[], [], [], [], []];
+    for (let year = 1935; year < (2026 - noOfYears); year++)
+    {
+      let startDate: string = '1/1/' + year.toString();
+      let startIndex: number = this.getIndexFromDate(startDate);
+      let endDate: string = '1/1/' + (year + noOfYears).toString();
+      let endIndex: number = this.getIndexFromDate(endDate);
+      this.computeVariances(startIndex, endIndex);
+      for (let i: number = 0; i < 5; i++)
+      {
+        let variance: MonthlyAverage = {
+          temperature: this.variance[i],
+          windSpeed: this.varianceWind[i],
+          year: year.toString() + '-' + (year + noOfYears).toString()
+        };
+        variances[i].push(variance)
+      }
+    }
+    for (let i: number = 0; i < 5; i++)
+    {
+      this.seasonalRunningMeanVariances[i].averages = variances[i];
+    }
+  }
+
   //==================================== ANOMALY AMPLITUDES
   getDeviations(startIndex: number, numberOfHours: number, arrayIndex: number): number
   {
@@ -1071,12 +1126,12 @@ export class WeatherDataService {
       }
       this.deviations[arrayIndex][anomaly].y = this.deviations[arrayIndex][anomaly].y + 1;
     }
-    console.log("There were " + missing + " missing observations in the sample beginning at " + startIndex + " ending at: " + (startIndex + numberOfHours));
+    //console.log("There were " + missing + " missing observations in the sample beginning at " + startIndex + " ending at: " + (startIndex + numberOfHours));
     for (let x = 0; x < this.deviations[arrayIndex].length; x++)
     {
       if (this.deviations[arrayIndex][x].y === 0) this.deviations[arrayIndex][x].y = 0.8; // So I can use log
     }
-    console.log('Deviation distribution for 10 year periods computed');
+    //console.log('Deviation distribution for 10 year periods computed');
     return numberOfHours;
   }
 
@@ -1109,8 +1164,66 @@ export class WeatherDataService {
         this.hourlyAnomalies[index].windDirection = this.hourlyData[index].windDirection;
         this.hourlyAnomalies[index].windSpeed = this.hourlyData[index].windSpeed - this.seasonalData90[dayOfYear].windSpeed;
         this.hourlyAnomalies[index].weather = this.hourlyData[index].weather;
+        this.hourlyAnomalies[index].season = this.hourlyData[index].season;
       }
       console.log('Deviations from 90-year seasonal mean computed');
+    }
+  }
+
+  /**
+   * Computes the seasonal and annual variances during the specified period. It is assumed that the
+   * hourlyAnomalies are computed.
+   * @param startIndex 
+   * @param endIndex 
+   */
+  computeVariances(startIndex: number, endIndex: number): void
+  {
+    this.computeHourlyDataSeasonalMeanRemoved();
+
+    let average: number[] = [0, 0, 0, 0, 0];
+    this.variance = [0, 0, 0, 0, 0];
+    let averageWind: number[] = [0, 0, 0, 0, 0];
+    this.varianceWind = [0, 0, 0, 0, 0];
+    let sampleCount: number[] = [0, 0, 0, 0, 0];
+    let sampleCountWind: number[] = [0, 0, 0, 0, 0];
+    const startDate: string = this.hourlyAnomalies[startIndex].date;
+    const endDate: string = this.hourlyAnomalies[endIndex].date;
+
+    for (let i: number = startIndex; i < endIndex; i++)
+    {
+      let season: number = this.hourlyAnomalies[i].season;
+      if (!isNaN(this.hourlyAnomalies[i].temperature))
+      {
+        let temperature: number = this.hourlyAnomalies[i].temperature;
+        this.variance[season] = this.variance[season] + temperature * temperature;
+        average[season] = average[season] + temperature;
+        this.variance[this.ANNUAL] = this.variance[this.ANNUAL] + temperature * temperature;
+        average[this.ANNUAL] = average[this.ANNUAL] + temperature;
+        sampleCount[season]++;
+        sampleCount[this.ANNUAL]++;
+      }
+      if (!isNaN(this.hourlyAnomalies[i].windSpeed))
+      {
+        let windSpeed: number = this.hourlyAnomalies[i].windSpeed;
+        this.varianceWind[season] = this.varianceWind[season] + windSpeed * windSpeed;
+        averageWind[season] = averageWind[season] + windSpeed;
+        this.varianceWind[this.ANNUAL] = this.varianceWind[this.ANNUAL] + windSpeed * windSpeed;
+        averageWind[this.ANNUAL] = averageWind[this.ANNUAL] + windSpeed;
+        sampleCountWind[season]++;
+        sampleCountWind[this.ANNUAL]++;
+      }
+    }
+    for (let i: number = 0; i < 5; i++)
+    {
+      average[i] = average[i] / sampleCount[i];
+      averageWind[i] = averageWind[i] / sampleCountWind[i];
+      console.log("Average for period: " + startDate + " to " + endDate + " and season " + this.LABELS[this.WIN + i] + ": " + average[i]);
+    }
+    for (let i: number = 0; i < 5; i++)
+    {
+      this.variance[i] = Math.sqrt((this.variance[i] - this.average[i] * this.average[i])/ sampleCount[i]);
+      this.varianceWind[i] = Math.sqrt((this.varianceWind[i] - averageWind[i] * averageWind[i])/ sampleCountWind[i]);
+      console.log("Variance for period: " + startDate + " to " + endDate + " and season " + this.LABELS[this.WIN + i] + ": " + this.variance[i]);
     }
   }
 
@@ -1145,6 +1258,8 @@ export class WeatherDataService {
     let endIndex: number = this.getIndexFromDate(endDate);
     let eventDate: string = '';
     let eventIndex: number = startIndex;
+
+    //this.computeVariance(startIndex, endIndex);
 
     let negThreshold: number = threshold !== 0 ? -threshold : -1;
 
@@ -1223,7 +1338,7 @@ export class WeatherDataService {
       sign: sign,
       startIndex: startIndex,
       startDate: startDate,
-      season: this.getSeason(startIndex)
+      season: this.hourlyAnomalies[startIndex].season
     }
     return persistentAnomaly;
   }
@@ -1234,7 +1349,7 @@ export class WeatherDataService {
     // Spring: Mar 23 - Jun 6               3/23  - 6/6
     // Summer: Jun 7 - Sept 7   92          6/7   - 9/7
     // Fall: Sept 8 - Dec 19                9/8   - 12/19
-    let dates: string[] = this.hourlyAnomalies[index].date.split('/');
+    let dates: string[] = this.hourlyData[index].date.split('/'); // When method is first called the hourlyAnomalies have not been computed. So use hourlyData
     let month: number = Number(dates[0]);
     let day: number = Number(dates[1]);
     if (month < 3 || 

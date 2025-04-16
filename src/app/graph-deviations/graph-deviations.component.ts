@@ -19,11 +19,14 @@ export class GraphDeviationsComponent implements AfterViewInit
   public chartOptions = {} as AgCartesianChartOptions;
 
   period: number = 365 * 24 * 10 + 2 * 24; // 10 365-day years + 2 extra days for two leap years. There COULD be three if the start year is a leap year.
+  lowerCount: number = -70;
+  upperCount: number = 70;
   startIndex: number = 0;
   numberOfHours: number = this.period;
   dataType: string = '';
   noOfYears: number = 10;
   threshold: number = 20;   // 20-degree default threshold for persistent anomalies
+  upperRange: number = 0;
   selectSeason: boolean[] = [true, false, false, false]; // winter, spring, summer, fall
 
   options: { value: string; label: string }[] = [];
@@ -33,14 +36,18 @@ export class GraphDeviationsComponent implements AfterViewInit
               private cdr: ChangeDetectorRef, 
               private router: Router)
   {
+    this.lowerCount = 0;
+    this.upperCount = 2 * this.weatherDataService.deviationRange + 1;
     this.dataType = this.weatherDataService.ANOMALY_AMPLITUDES;
     this.options = [
       { value: '', label: '-- Data Options --' },
       { value: this.weatherDataService.ANOMALY_AMPLITUDES, label: 'Anomaly amplitude distributions over 10-year periods' },
       { value: this.weatherDataService.PLOT_MONTHLY_MEANS, label: 'Mean temperature over time' },
       { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS, label: 'N-year running mean temperature over time' },
+      { value: this.weatherDataService.PLOT_N_YEAR_VARIANCES, label: 'N-year running mean temperature variances over time' },
       { value: this.weatherDataService.PLOT_MONTHLY_MEAN_WINDS, label: 'Mean wind over time' },
       { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS, label: 'N-year running mean wind over time' },
+      { value: this.weatherDataService.PLOT_N_YEAR_VARIANCES_WINDS, label: 'N-year running mean wind variances over time' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_90YR, label: '90-year Anomaly Duration Distributions' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_30YR, label: '30-year Anomaly Duration Distributions' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_SEASON_90YR, label: '90-year Anomaly Duration Distributions by season' },
@@ -75,8 +82,6 @@ export class GraphDeviationsComponent implements AfterViewInit
         this.loadAnomalyAmplitudes();
         this.weatherDataService.computeMonthlyAverages();
         this.weatherDataService.computeNYearRunningMeans(this.noOfYears);
-        // this.weatherDataService.computeAnomalyDurations(20,  '1/1/1935', '3/18/2025');
-        // this.weatherDataService.computeAnomalyDurationDistribution(this.weatherDataService.anomalyLen90.anomalies);
       }, 0); // Minimum delay ensures DOM updates
   }
 
@@ -88,12 +93,15 @@ export class GraphDeviationsComponent implements AfterViewInit
   {
     if (this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES)
     {
-      return 'Anomaly Amplitudes from -' + this.weatherDataService.deviationRange + '°F to ' + this.weatherDataService.deviationRange + ' °F';
+      return 'Anomaly Amplitudes from ' + (-this.weatherDataService.deviationRange + this.lowerCount) + '°F to ' + 
+                                          + (-this.weatherDataService.deviationRange + this.upperCount) + ' °F';
     }
     if (this.dataType === this.weatherDataService.PLOT_MONTHLY_MEANS) return 'Monthly means from 1935 to 2024';
     if (this.dataType === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS) return this.noOfYears.toString() + '-year monthly means';
+    if (this.dataType === this.weatherDataService.PLOT_N_YEAR_VARIANCES) return this.noOfYears.toString() + '-year temperature variances';
     if (this.dataType === this.weatherDataService.PLOT_MONTHLY_MEAN_WINDS) return 'Monthly mean winds from 1935 to 2024';
     if (this.dataType === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS) return this.noOfYears.toString() + '-year monthly mean winds';
+    if (this.dataType === this.weatherDataService.PLOT_N_YEAR_VARIANCES_WINDS) return this.noOfYears.toString() + '-year wind speed variances';
     if (this.dataType === this.weatherDataService.ANOMALY_DURATIONS_90YR) return '90-year Anomaly Duration Distributions';
     if (this.dataType === this.weatherDataService.ANOMALY_DURATIONS_30YR) return '30-year Anomaly Duration Distributions';
     if (this.dataType === this.weatherDataService.ANOMALY_DURATIONS_SEASON_90YR) return '90-year Anomaly Duration Distributions by Season';
@@ -106,19 +114,19 @@ export class GraphDeviationsComponent implements AfterViewInit
 
   loadAnomalyAmplitudes(): void
   {
-    let lower: number = this.findIndexOfFirstY2D(this.weatherDataService.deviations, 1);
-    let upper: number = this.findIndexOfLastY2D(this.weatherDataService.deviations, 1);
+    this.lowerCount = this.findIndexOfFirstY2D(this.weatherDataService.deviations, 1);
+    this.upperCount = this.findIndexOfLastY2D(this.weatherDataService.deviations, 1);
     this.generateDeviationChart();
-    console.log('Range:' + lower + ' to ' + upper);
-    this.addDeviationLineSeries('rgb(255, 50, 0)', '1935-1945', this.weatherDataService.deviations[0].slice(lower, upper));
-    this.addDeviationLineSeries('rgb(255, 100, 0)', '1945-1955', this.weatherDataService.deviations[1].slice(lower, upper));
-    this.addDeviationLineSeries('rgb(255, 200, 0)', '1955-1965', this.weatherDataService.deviations[2].slice(lower, upper));
-    this.addDeviationLineSeries('rgb(100, 200, 0)', '1965-1975', this.weatherDataService.deviations[3].slice(lower, upper));
-    this.addDeviationLineSeries('rgb(0, 150, 0)', '1975-1985', this.weatherDataService.deviations[4].slice(lower, upper));
-    this.addDeviationLineSeries('rgb(0, 100, 100)', '1985-1995', this.weatherDataService.deviations[5].slice(lower, upper));
-    this.addDeviationLineSeries('rgb(0, 100, 200)', '1995-2005', this.weatherDataService.deviations[6].slice(lower, upper));
-    this.addDeviationLineSeries('rgb(0, 0, 255)', '2005-2015', this.weatherDataService.deviations[7].slice(lower, upper));
-    this.addDeviationLineSeries('rgb(0, 0, 150)', '2015-2025', this.weatherDataService.deviations[8].slice(lower, upper));
+    console.log('Range:' + this.lowerCount + ' to ' + this.upperCount);
+    this.addDeviationLineSeries('rgb(255, 50, 0)', '1935-1945', this.weatherDataService.deviations[0].slice(this.lowerCount, this.upperCount));
+    this.addDeviationLineSeries('rgb(255, 100, 0)', '1945-1955', this.weatherDataService.deviations[1].slice(this.lowerCount, this.upperCount));
+    this.addDeviationLineSeries('rgb(255, 200, 0)', '1955-1965', this.weatherDataService.deviations[2].slice(this.lowerCount, this.upperCount));
+    this.addDeviationLineSeries('rgb(100, 200, 0)', '1965-1975', this.weatherDataService.deviations[3].slice(this.lowerCount, this.upperCount));
+    this.addDeviationLineSeries('rgb(0, 150, 0)', '1975-1985', this.weatherDataService.deviations[4].slice(this.lowerCount, this.upperCount));
+    this.addDeviationLineSeries('rgb(0, 100, 100)', '1985-1995', this.weatherDataService.deviations[5].slice(this.lowerCount, this.upperCount));
+    this.addDeviationLineSeries('rgb(0, 100, 200)', '1995-2005', this.weatherDataService.deviations[6].slice(this.lowerCount, this.upperCount));
+    this.addDeviationLineSeries('rgb(0, 0, 255)', '2005-2015', this.weatherDataService.deviations[7].slice(this.lowerCount, this.upperCount));
+    this.addDeviationLineSeries('rgb(0, 0, 150)', '2015-2025', this.weatherDataService.deviations[8].slice(this.lowerCount, this.upperCount));
     this.cdr.detectChanges();
   }
 
@@ -136,6 +144,7 @@ export class GraphDeviationsComponent implements AfterViewInit
 
   loadNYearMonthlyAverages(): void
   {
+    this.weatherDataService.computeNYearRunningMeans(this.noOfYears);
     this.generateAveragesChart();
     if (this.chartOptions.axes && this.chartOptions.axes[1] && this.chartOptions.axes[1].title) this.chartOptions.axes[1].title.text = 'Temperature °F';
     for (let i: number = this.weatherDataService.JAN; i <= this.weatherDataService.ANN; i++)
@@ -143,6 +152,19 @@ export class GraphDeviationsComponent implements AfterViewInit
       this.addAverageLineSeries(this.weatherDataService.COLORS[i], 
                                 this.weatherDataService.LABELS[i], 
                                 this.weatherDataService.monthlyRunningMeanSeries[i].averages, true);
+    }
+  }
+
+  loadNYearVariances(): void
+  {
+    this.weatherDataService.computeSeasonalRunningMeanVariances(this.noOfYears);
+    this.generateAveragesChart();
+    if (this.chartOptions.axes && this.chartOptions.axes[1] && this.chartOptions.axes[1].title) this.chartOptions.axes[1].title.text = 'Temperature °F';
+    for (let i: number = this.weatherDataService.WINTER; i <= this.weatherDataService.ANNUAL; i++)
+    {
+      this.addAverageLineSeries(this.weatherDataService.COLORS[i + this.weatherDataService.WIN], 
+                                this.weatherDataService.LABELS[i + this.weatherDataService.WIN], 
+                                this.weatherDataService.seasonalRunningMeanVariances[i].averages, true);
     }
   }
 
@@ -160,13 +182,27 @@ export class GraphDeviationsComponent implements AfterViewInit
 
   loadNYearMonthlyAverageWinds(): void
   {
+    this.weatherDataService.computeNYearRunningMeans(this.noOfYears);
     this.generateAveragesChart();
-    if (this.chartOptions.axes && this.chartOptions.axes[1] && this.chartOptions.axes[1].title) this.chartOptions.axes[1].title.text = 'Wind Speed mph';
+    if (this.chartOptions.axes && this.chartOptions.axes[1] && this.chartOptions.axes[1].title) this.chartOptions.axes[1].title.text = 'Wind Speed; mph';
     for (let i: number = this.weatherDataService.JAN; i <= this.weatherDataService.ANN; i++)
     {
       this.addAverageLineSeries(this.weatherDataService.COLORS[i], 
                                 this.weatherDataService.LABELS[i], 
                                 this.weatherDataService.monthlyRunningMeanSeries[i].averages, false);
+    }
+  }
+
+  loadNYearVariancesWinds(): void
+  {
+    this.weatherDataService.computeSeasonalRunningMeanVariances(this.noOfYears);
+    this.generateAveragesChart();
+    if (this.chartOptions.axes && this.chartOptions.axes[1] && this.chartOptions.axes[1].title) this.chartOptions.axes[1].title.text = 'Wind Speed; mph';
+    for (let i: number = this.weatherDataService.WINTER; i <= this.weatherDataService.ANNUAL; i++)
+    {
+      this.addAverageLineSeries(this.weatherDataService.COLORS[i + this.weatherDataService.WIN], 
+                                this.weatherDataService.LABELS[i + this.weatherDataService.WIN], 
+                                this.weatherDataService.seasonalRunningMeanVariances[i].averages, false);
     }
   }
 
@@ -225,12 +261,16 @@ export class GraphDeviationsComponent implements AfterViewInit
     this.weatherDataService.computeAnomalyDurations(this.threshold, '1/1/1935', '3/18/2025');
     this.weatherDataService.computeAnomalyDurationDistribution(this.weatherDataService.anomalyLen90.anomalies);
     // These have already been scoped to go out to the maximum
-    let upper: number = this.findIndexOfLastY(this.weatherDataService.positiveAnomalyDistribution, 1);
-    let upperN: number = this.findIndexOfLastY(this.weatherDataService.negativeAnomalyDistribution, 1);
-    upper = upperN > upper ? upperN : upper;
+    if (this.upperRange === 0)
+    {
+      let upper: number = this.findIndexOfLastY(this.weatherDataService.positiveAnomalyDistribution, 1);
+      let upperN: number = this.findIndexOfLastY(this.weatherDataService.negativeAnomalyDistribution, 1);
+      upper = upperN > upper ? upperN : upper;
+      this.upperRange = upper;
+    }
     this.generateDeviationChart();
-    this.addDeviationLineSeries('rgb(255, 50, 0)', 'Positive Events', this.weatherDataService.positiveAnomalyDistribution.slice(1, upper));
-    this.addDeviationLineSeries('rgb(0, 50, 255)', 'Negative Events', this.weatherDataService.negativeAnomalyDistribution.slice(1, upper));
+    this.addDeviationLineSeries('rgb(255, 50, 0)', 'Positive Events', this.weatherDataService.positiveAnomalyDistribution.slice(1, this.upperRange));
+    this.addDeviationLineSeries('rgb(0, 50, 255)', 'Negative Events', this.weatherDataService.negativeAnomalyDistribution.slice(1, this.upperRange));
   }
 
   load30yrAnomalyDurations(): void
@@ -239,15 +279,19 @@ export class GraphDeviationsComponent implements AfterViewInit
     let endDates: string[] = ['1/1/1965', '1/1/1995', '1/1/2025'];
     this.weatherDataService.getAnomalyDistributions(this.threshold, startDates, endDates);
     this.generateDeviationChart();
-    let upper: number = this.findIndexOfLastY2D(this.weatherDataService.positiveAnomalyDistributions, 1);
-    let upperN: number = this.findIndexOfLastY2D(this.weatherDataService.negativeAnomalyDistributions, 1);
-    upper = upperN > upper ? upperN : upper;
-    this.addDeviationLineSeries('rgb(255, 0, 0)', 'Positive Events 1935-1965', this.weatherDataService.positiveAnomalyDistributions[0].slice(1, upper));
-    this.addDeviationLineSeries('rgb(255, 100, 0)', 'Positive Events 1965-1995', this.weatherDataService.positiveAnomalyDistributions[1].slice(1, upper));
-    this.addDeviationLineSeries('rgb(255, 150, 0)', 'Positive Events 1995-2025', this.weatherDataService.positiveAnomalyDistributions[2].slice(1, upper));
-    this.addDeviationLineSeries('rgb(0, 0, 255)', 'Negative Events 1935-1965', this.weatherDataService.negativeAnomalyDistributions[0].slice(1, upper));
-    this.addDeviationLineSeries('rgb(0, 100, 255)', 'Negative Events 1965-1995', this.weatherDataService.negativeAnomalyDistributions[1].slice(1, upper));
-    this.addDeviationLineSeries('rgb(0, 150, 255)', 'Negative Events 1995-2025', this.weatherDataService.negativeAnomalyDistributions[2].slice(1, upper));
+    if (this.upperRange === 0)
+    {
+      let upper: number = this.findIndexOfLastY2D(this.weatherDataService.positiveAnomalyDistributions, 1);
+      let upperN: number = this.findIndexOfLastY2D(this.weatherDataService.negativeAnomalyDistributions, 1);
+      upper = upperN > upper ? upperN : upper;
+      this.upperRange = upper;
+    }
+    this.addDeviationLineSeries('rgb(255, 0, 0)', 'Positive Events 1935-1965', this.weatherDataService.positiveAnomalyDistributions[0].slice(1, this.upperRange));
+    this.addDeviationLineSeries('rgb(255, 100, 0)', 'Positive Events 1965-1995', this.weatherDataService.positiveAnomalyDistributions[1].slice(1, this.upperRange));
+    this.addDeviationLineSeries('rgb(255, 150, 0)', 'Positive Events 1995-2025', this.weatherDataService.positiveAnomalyDistributions[2].slice(1, this.upperRange));
+    this.addDeviationLineSeries('rgb(0, 0, 255)', 'Negative Events 1935-1965', this.weatherDataService.negativeAnomalyDistributions[0].slice(1, this.upperRange));
+    this.addDeviationLineSeries('rgb(0, 100, 255)', 'Negative Events 1965-1995', this.weatherDataService.negativeAnomalyDistributions[1].slice(1, this.upperRange));
+    this.addDeviationLineSeries('rgb(0, 150, 255)', 'Negative Events 1995-2025', this.weatherDataService.negativeAnomalyDistributions[2].slice(1, this.upperRange));
   }
 
   load90yrAnomalyDurationsBySeason(): void
@@ -255,17 +299,21 @@ export class GraphDeviationsComponent implements AfterViewInit
     this.weatherDataService.computeAnomalyDurations(this.threshold, '1/1/1935', '3/18/2025');
     this.weatherDataService.computeAnomalyDurationDistribution(this.weatherDataService.anomalyLen90.anomalies);
     this.generateDeviationChart();
-    let upper: number = this.findIndexOfLastY2D(this.weatherDataService.positiveAnomalyDistributionSeason, 1);
-    let upperN: number = this.findIndexOfLastY2D(this.weatherDataService.negativeAnomalyDistributionSeason, 1);
-    upper = upperN > upper ? upperN : upper;
-    this.addDeviationLineSeries('rgb(255, 50, 0)', 'Winter Positive Events', this.weatherDataService.positiveAnomalyDistributionSeason[0].slice(1, upper));
-    this.addDeviationLineSeries('rgb(255, 100, 0)', 'Spring Positive Events', this.weatherDataService.positiveAnomalyDistributionSeason[1].slice(1, upper));
-    this.addDeviationLineSeries('rgb(255, 150, 0)', 'Summer Positive Events', this.weatherDataService.positiveAnomalyDistributionSeason[2].slice(1, upper));
-    this.addDeviationLineSeries('rgb(150, 150, 0)', 'Fall Positive Events', this.weatherDataService.positiveAnomalyDistributionSeason[3].slice(1, upper));
-    this.addDeviationLineSeries('rgb(0, 50, 255)', 'Winter Negative Events', this.weatherDataService.negativeAnomalyDistributionSeason[0].slice(1, upper));
-    this.addDeviationLineSeries('rgb(0, 100, 255)', 'Spring Negative Events', this.weatherDataService.negativeAnomalyDistributionSeason[1].slice(1, upper));
-    this.addDeviationLineSeries('rgb(0, 150, 255)', 'Summer Negative Events', this.weatherDataService.negativeAnomalyDistributionSeason[2].slice(1, upper));
-    this.addDeviationLineSeries('rgb(0, 200, 255)', 'Fall Negative Events', this.weatherDataService.negativeAnomalyDistributionSeason[3].slice(1, upper));
+    if (this.upperRange === 0)
+    {
+      let upper: number = this.findIndexOfLastY2D(this.weatherDataService.positiveAnomalyDistributionSeason, 1);
+      let upperN: number = this.findIndexOfLastY2D(this.weatherDataService.negativeAnomalyDistributionSeason, 1);
+      upper = upperN > upper ? upperN : upper;
+      this.upperRange = upper;
+    }
+    this.addDeviationLineSeries('rgb(255, 50, 0)', 'Winter Positive Events', this.weatherDataService.positiveAnomalyDistributionSeason[0].slice(1, this.upperRange));
+    this.addDeviationLineSeries('rgb(255, 100, 0)', 'Spring Positive Events', this.weatherDataService.positiveAnomalyDistributionSeason[1].slice(1, this.upperRange));
+    this.addDeviationLineSeries('rgb(255, 150, 0)', 'Summer Positive Events', this.weatherDataService.positiveAnomalyDistributionSeason[2].slice(1, this.upperRange));
+    this.addDeviationLineSeries('rgb(150, 150, 0)', 'Fall Positive Events', this.weatherDataService.positiveAnomalyDistributionSeason[3].slice(1, this.upperRange));
+    this.addDeviationLineSeries('rgb(0, 50, 255)', 'Winter Negative Events', this.weatherDataService.negativeAnomalyDistributionSeason[0].slice(1, this.upperRange));
+    this.addDeviationLineSeries('rgb(0, 100, 255)', 'Spring Negative Events', this.weatherDataService.negativeAnomalyDistributionSeason[1].slice(1, this.upperRange));
+    this.addDeviationLineSeries('rgb(0, 150, 255)', 'Summer Negative Events', this.weatherDataService.negativeAnomalyDistributionSeason[2].slice(1, this.upperRange));
+    this.addDeviationLineSeries('rgb(0, 200, 255)', 'Fall Negative Events', this.weatherDataService.negativeAnomalyDistributionSeason[3].slice(1, this.upperRange));
   }
 
   load30yrAnomalyDurationsBySeason(): void
@@ -275,41 +323,38 @@ export class GraphDeviationsComponent implements AfterViewInit
     this.weatherDataService.getAnomalyDistributionsBySeason(this.threshold, startDates, endDates);
     this.generateDeviationChart();
     let upper: number = 0;
-    let upperN: number = 0;
-    if (this.selectSeason[this.weatherDataService.WINTER])
+    for (let i: number = 0; i < this.selectSeason.length; i++)
     {
-      let upperP: number = this.findIndexOfLastY2D(this.weatherDataService.positiveAnomalyDistributionsSeason[this.weatherDataService.WINTER], 1);
-      let upperN: number  = this.findIndexOfLastY2D(this.weatherDataService.negativeAnomalyDistributionsSeason[this.weatherDataService.WINTER], 1);
-      upper = upperN > upper ? upperN : upper;
-      upper = upperP > upper ? upperP : upper
-      for (let i: number = 0; i < 3; i++)
-      {
-        this.addDeviationLineSeries(this.weatherDataService.SEASONS_COLORS[i], this.weatherDataService.SEASON_LABELS[i], 
-                  this.weatherDataService.positiveAnomalyDistributionsSeason[this.weatherDataService.WINTER][i].slice(1, upper));
-      }
-      for (let i: number = 0; i < 3; i++)
-      {
-        this.addDeviationLineSeries(this.weatherDataService.SEASONS_COLORS[i + 3], this.weatherDataService.SEASON_LABELS[i + 3], 
-                    this.weatherDataService.negativeAnomalyDistributionsSeason[this.weatherDataService.WINTER][i].slice(1, upper));
-      }
+      if (this.selectSeason[i]) upper = this.findUpperRangeForAnomalyDurations(upper, i);
+      //console.log("Upper range: " + upper + " season: " + i + " Selected: " + this.selectSeason[i]);
     }
-    if (this.selectSeason[this.weatherDataService.SUMMER])
+    for (let i: number = 0; i < this.selectSeason.length; i++)
     {
-      let upperP: number = this.findIndexOfLastY2D(this.weatherDataService.positiveAnomalyDistributionsSeason[this.weatherDataService.SUMMER], 1);
-      let upperN: number = this.findIndexOfLastY2D(this.weatherDataService.negativeAnomalyDistributionsSeason[this.weatherDataService.SUMMER], 1);
-      upper = upperN > upper ? upperN : upper;
-      upper = upperP > upper ? upperP : upper
-      for (let i: number = 0; i < 3; i++)
-      {
-        this.addDeviationLineSeries(this.weatherDataService.SEASONS_COLORS[i + 12], this.weatherDataService.SEASON_LABELS[i + 12], 
-                this.weatherDataService.positiveAnomalyDistributionsSeason[this.weatherDataService.SUMMER][i].slice(1, upper));
-      }
-      for (let i: number = 0; i < 3; i++)
-      {
-        this.addDeviationLineSeries(this.weatherDataService.SEASONS_COLORS[i + 15], this.weatherDataService.SEASON_LABELS[i + 15], 
-                this.weatherDataService.negativeAnomalyDistributionsSeason[this.weatherDataService.SUMMER][i].slice(1, upper));
-      }
+      if (this.selectSeason[i]) this.plotDurationsForSeason(upper, i);
     }
+  }
+
+  private plotDurationsForSeason(upper: number, season: number): void
+  {
+    for (let i: number = 0; i < 3; i++)
+    {
+      this.addDeviationLineSeries(this.weatherDataService.SEASONS_COLORS[i + season * 6], this.weatherDataService.SEASON_LABELS[i + season * 6], 
+              this.weatherDataService.positiveAnomalyDistributionsSeason[season][i].slice(1, upper));
+    }
+    for (let i: number = 0; i < 3; i++)
+    {
+      this.addDeviationLineSeries(this.weatherDataService.SEASONS_COLORS[i + season * 6 + 3], this.weatherDataService.SEASON_LABELS[i + season * 6 + 3], 
+              this.weatherDataService.negativeAnomalyDistributionsSeason[season][i].slice(1, upper));
+    }
+  }
+
+  private findUpperRangeForAnomalyDurations(upper: number, season: number): number
+  {
+    let upperP = this.findIndexOfLastY2D(this.weatherDataService.positiveAnomalyDistributionsSeason[season], 1);
+    let upperN = this.findIndexOfLastY2D(this.weatherDataService.negativeAnomalyDistributionsSeason[season], 1);
+    upper = upperN > upper ? upperN : upper;
+    upper = upperP > upper ? upperP : upper;
+    return upper
   }
 
   /**
@@ -324,7 +369,7 @@ export class GraphDeviationsComponent implements AfterViewInit
    */
   findIndexOfLastY(points: Point[], value: number): number
   {
-    console.log("Array length: " + points.length);
+    //console.log("Array length: " + points.length);
     let x: number = 0 
     for (let i: number = 0; i < points.length; i++)
     {
@@ -411,6 +456,10 @@ export class GraphDeviationsComponent implements AfterViewInit
       {
         this.loadNYearMonthlyAverages();
       }
+      else if (selectedValue === this.weatherDataService.PLOT_N_YEAR_VARIANCES)
+      {
+        this.loadNYearVariances();
+      }
       else if (selectedValue === this.weatherDataService.PLOT_MONTHLY_MEAN_WINDS)
       {
         this.loadMonthlyAverageWinds();
@@ -418,6 +467,10 @@ export class GraphDeviationsComponent implements AfterViewInit
       else if (selectedValue === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS)
       {
         this.loadNYearMonthlyAverageWinds();
+      }
+      else if (selectedValue === this.weatherDataService.PLOT_N_YEAR_VARIANCES_WINDS)
+      {
+        this.loadNYearVariancesWinds();
       }
       else if (selectedValue === this.weatherDataService.ANOMALY_DURATIONS_90YR)
       {
@@ -450,15 +503,27 @@ export class GraphDeviationsComponent implements AfterViewInit
   onChangeOfYearsUpdate(event: Event): void
   {
     if (this.noOfYears > 45) this.noOfYears = 45;
-    if (this.noOfYears < 2) this.noOfYears = 2;
-    this.weatherDataService.computeNYearRunningMeans(this.noOfYears);
+    if (this.noOfYears < 1) this.noOfYears = 1;
+	  
     if (this.dataType === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS) this.loadNYearMonthlyAverages();
     if (this.dataType === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS) this.loadNYearMonthlyAverageWinds();
+    if (this.dataType === this.weatherDataService.PLOT_N_YEAR_VARIANCES) this.loadNYearVariances();
+    if (this.dataType === this.weatherDataService.PLOT_N_YEAR_VARIANCES_WINDS) this.loadNYearVariancesWinds();
+
   }
 
   onChangeOfThresholdUpdate(event: Event): void
   {
     if (this.threshold < 0) this.threshold = 0;
+    if (this.dataType === this.weatherDataService.ANOMALY_DURATIONS_30YR)this.load30yrAnomalyDurations();
+    else if (this.dataType === this.weatherDataService.ANOMALY_DURATIONS_90YR) this.load90yrAnomalyDurations();
+    else if (this.dataType === this.weatherDataService.ANOMALY_DURATIONS_SEASON_90YR) this.load90yrAnomalyDurationsBySeason();
+    else if (this.dataType === this.weatherDataService.ANOMALY_DURATIONS_SEASON_30YR) this.load30yrAnomalyDurationsBySeason();
+  }
+
+  onChangeOfRangeUpdate(event: Event): void
+  {
+    if (this.upperRange < 0) this.upperRange = 0;
     if (this.dataType === this.weatherDataService.ANOMALY_DURATIONS_30YR)this.load30yrAnomalyDurations();
     else if (this.dataType === this.weatherDataService.ANOMALY_DURATIONS_90YR) this.load90yrAnomalyDurations();
     else if (this.dataType === this.weatherDataService.ANOMALY_DURATIONS_SEASON_90YR) this.load90yrAnomalyDurationsBySeason();
