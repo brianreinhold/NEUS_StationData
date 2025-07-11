@@ -28,10 +28,12 @@
         </option>
       </select>
     </span>
+    <!-- An input of of type 'range' is a slider -->
     <input id="startIndex" type="range" min="0" [max]="getMaxDataPoints()" [(ngModel)]="startIndex"
       (input)="onStartIndexChange($event)" class="slider" />
   </div>
 
+  <!-- This displays the chart. Not sure how it works. But it comes from 'options' -->
   <div id="chartContainer" class="data-chart" *ngIf="weatherDataService.hourlyData.length > 0">
     <ag-charts [options]="chartOptions">
     </ag-charts>

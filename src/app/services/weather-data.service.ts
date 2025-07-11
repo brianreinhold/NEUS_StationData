@@ -119,7 +119,7 @@ export class WeatherDataService {
   // Summer: Jun 7 - Sept 7   92
   // Fall: Sept 8 - Dec 19
 
-  // Seasons codes:
+  // Seasons codes used in hourly data
   readonly WINTER: number = 0;    // Effectively makes it a 'const'
   readonly SPRING: number = 1;
   readonly SUMMER: number = 2;
@@ -145,6 +145,7 @@ export class WeatherDataService {
   readonly ANN: number = 16;
 
   readonly ANOMALY_AMPLITUDES: string = 'plotDeviations'
+  readonly ANOMALY_AMPLITUDES_30_YR_SEASONS = 'plotSeasonalDevs30'
   readonly PLOT_MONTHLY_MEANS: string = 'plotMonthlyMeans';
   readonly PLOT_N_YEAR_MONTHLY_MEANS: string = 'plotNyearMonthlyMeans'
   readonly PLOT_N_YEAR_VARIANCES: string = 'plotNyearVar'
@@ -296,6 +297,11 @@ export class WeatherDataService {
   // The first [] indexes the array of Point objects. The second [] addresses a given Point object
   // There will be  an odd number of Point objects giving the deviations: -3, -2, -1, 0, 1, 2, 3  Note the center value!
 
+  seasonalDevs: Point[][] = Array.from({ length: 12 }, () => []);  // Array of the count of deviations for 30 year periods by season.
+  // The array has 12 elements, four seasons each having 3 30-year periods.
+  // The first [] indexes the array of Point objects. The second [] addresses a given Point object
+  // There will be  an odd number of Point objects giving the deviations: -3, -2, -1, 0, 1, 2, 3  Note the center value!
+
   anomalyLen90: PersistentAnomalies = {
     anomalies: [],
     threshold: 0
@@ -333,9 +339,10 @@ export class WeatherDataService {
         weather: [],
         season: this.getSeasonForDayOfYear(i)
       }
-      this.seasonalData90.push(seasonalDataDay);
+      this.seasonalData90.push(seasonalDataDay);  // Load 365 'empty' hourly data structures.
+                                                  // To be populated with the 90 year mean for each day of the year.
     }
-    for (let j: number = 0; j < 3; j++)
+    for (let j: number = 0; j < 3; j++) // loop over the four seasons
     {
       for (let i: number = 0; i < 365; i++)
       {
@@ -348,7 +355,8 @@ export class WeatherDataService {
           weather: [],
           season: this.getSeasonForDayOfYear(i)
         }
-        this.seasonalData30[j].push(seasonalDataDay);
+        this.seasonalData30[j].push(seasonalDataDay); // Load 365 'empty' houly data structures
+                                                      // to be populated with 30 year means 
       }
     }
   }
@@ -1084,6 +1092,26 @@ export class WeatherDataService {
     {
       numberOfHours = this.hourlyData.length - startIndex;
     }
+    // Compute average
+    let average: number = 0
+    let nans: number = 0
+    for (let i = startIndex; i < startIndex + numberOfHours; i++)
+    {
+      if (isNaN(this.hourlyData[i].temperature))
+      {
+        nans = nans + 1
+        continue
+      }
+      const dateStrs: string[] = this.hourlyData[i].date.split('/');
+      //console.log("Date strings: " + dateStrs);
+      const day: number = Number(dateStrs[1]) - 1;
+      const month: number = Number(dateStrs[0]) - 1;
+      const dayOfYear: number = day + daysToStartOfMonth[month];
+      average = average + this.hourlyData[i].temperature - this.seasonalData90[dayOfYear].temperature
+    }
+    average = average /(numberOfHours - nans)
+    console.log("Average value: " + average)
+
     // Clear deviations array
     this.deviations[arrayIndex] = [];
     const numberOfPoints = this.deviationRange + this.deviationRange + 1; // Desired number of DataPoint objects
@@ -1097,6 +1125,8 @@ export class WeatherDataService {
 
     this.deviations[arrayIndex] = Array(numberOfPoints).fill(null);
     // This initialization approach is much easier to understand than the map above!
+    // Initializes the y-value (the count) to 0 for all values to be plotted along the y-axis. Recall
+    // the x-axis is the amplitude of the anomaly starting at the lowest (most negative) value.
     for (let x = 0; x < numberOfPoints; x++)
     {
       this.deviations[arrayIndex][x] = { x: minValue + x, y: 0 }
@@ -1111,7 +1141,7 @@ export class WeatherDataService {
       const day: number = Number(dateStrs[1]) - 1;
       const month: number = Number(dateStrs[0]) - 1;
       const dayOfYear: number = day + daysToStartOfMonth[month];
-      let anomaly: number = this.hourlyData[index].temperature - this.seasonalData90[dayOfYear].temperature;
+      let anomaly: number = this.hourlyData[index].temperature - this.seasonalData90[dayOfYear].temperature - average;
       if (isNaN(anomaly))
       {
         //console.log("Anomaly is NaN at index: " + index + " Likey missing data");
@@ -1133,6 +1163,117 @@ export class WeatherDataService {
     }
     //console.log('Deviation distribution for 10 year periods computed');
     return numberOfHours;
+  }
+
+    //==================================== ANOMALY AMPLITUDES BY SEASON
+  getSeasonal30YrDeviations(): void
+  {
+    let startIndex: number = 0
+    let endIndex: number = 0
+    if (!this.seasonalData90Done) return;
+    if (this.seasonalDevs[0].length > 0) return; // Already done
+    // Array has 3 30 year periods for each season
+    // Loop over seasons
+    let arrayIndex: number = 0
+    for (let k: number = 0; k < 4;  k++)
+    {
+      // Loop over periods
+      for (let m: number = 0; m < 3; m++)
+      {
+        // Do for three 30 year periods
+        // 1/1/1935 - 1/1/1965
+        // 1/1/1965 - 1/1/1995
+        // 1/1/1995 - end of data
+        if (m === 0) 
+        {
+          startIndex = this.getIndexFromDate('1/1/1935');
+          endIndex = this.getIndexFromDate('12/31/1964');
+        }
+        else if (m === 1) 
+        {
+          startIndex = this.getIndexFromDate('1/1/1965');
+          endIndex = this.getIndexFromDate('12/31/1994');
+        }
+        else if (m === 2) 
+        {
+          startIndex = this.getIndexFromDate('1/1/1995');
+          endIndex = this.getIndexFromDate('3/17/2025');
+        }
+        let average: number = 0;
+        let nonNans: number = 0;
+        for (let i = startIndex; i < endIndex; i++)
+        {
+          if (k === 0 && this.hourlyData[i].season !== this.WINTER ||
+              k === 1 && this.hourlyData[i].season !== this.SPRING ||
+              k === 2 && this.hourlyData[i].season !== this.SUMMER ||
+              k === 3 && this.hourlyData[i].season !== this.FALL)
+          {
+            continue;
+          }
+          if (!isNaN(this.hourlyData[i].temperature))
+          {
+            nonNans = nonNans + 1;
+            const dateStrs: string[] = this.hourlyData[i].date.split('/');
+            //console.log("Date strings: " + dateStrs);
+            const day: number = Number(dateStrs[1]) - 1;
+            const month: number = Number(dateStrs[0]) - 1;
+            const dayOfYear: number = day + daysToStartOfMonth[month];
+            average = average + this.hourlyData[i].temperature - this.seasonalData90[dayOfYear].temperature;
+          }
+        }
+        // Average value for the season associated with k for 30-year period m 
+        average = average / nonNans;
+        console.log("Average value for season " + k + ": " + average);
+
+        // Now for the raw anomaly data
+        // Clear array
+        this.seasonalDevs[arrayIndex] = [];
+        const numberOfPoints = this.deviationRange + this.deviationRange + 1; // Desired number of DataPoint objects (set to 70, range -70 to 70)
+        const minValue = -this.deviationRange; // Starting value for the x-axis
+        this.seasonalDevs[arrayIndex] = Array(numberOfPoints).fill(null);
+
+        // Initializes the y-value (the count) to 0 for all values to be plotted along the y-axis. Recall
+        // the x-axis is the amplitude of the anomaly starting at the lowest (most negative) value.
+        for (let x = 0; x < numberOfPoints; x++)
+        {
+          this.seasonalDevs[arrayIndex][x] = { x: minValue + x, y: 0 }
+        }
+        for (let i = startIndex; i < endIndex; i++)
+        {
+          if (k === 0 && this.hourlyData[i].season !== this.WINTER ||
+              k === 1 && this.hourlyData[i].season !== this.SPRING ||
+              k === 2 && this.hourlyData[i].season !== this.SUMMER ||
+              k === 3 && this.hourlyData[i].season !== this.FALL)
+          {
+            continue;
+          }
+          if (!isNaN(this.hourlyData[i].temperature))
+          {
+            // We need to find the correct seasonal mean to subtract
+            const dateStrs: string[] = this.hourlyData[i].date.split('/');
+            //console.log("Date strings: " + dateStrs);
+            const day: number = Number(dateStrs[1]) - 1;
+            const month: number = Number(dateStrs[0]) - 1;
+            const dayOfYear: number = day + daysToStartOfMonth[month];
+            let anomaly: number = this.hourlyData[i].temperature - this.seasonalData90[dayOfYear].temperature - average;
+
+            anomaly = Math.floor(anomaly) + this.deviationRange;
+            if (anomaly > (this.deviationRange + this.deviationRange) || anomaly < 0)
+            {
+              console.log("Out of bounds. Anomaly has value: " + anomaly);
+              continue;
+            }
+            this.seasonalDevs[arrayIndex][anomaly].y = this.seasonalDevs[arrayIndex][anomaly].y + 1;
+          }
+        }
+        console.log("Season " + k + " 30-yr period " + m + " array index: " + arrayIndex);
+        for (let x = 0; x < this.seasonalDevs[arrayIndex].length; x++)
+        {
+          if (this.seasonalDevs[arrayIndex][x].y === 0) this.seasonalDevs[arrayIndex][x].y = 0.8; // So I can use log
+        }
+        arrayIndex = arrayIndex + 1
+      }
+    }
   }
 
   //==================================== Compute the anomaly series
@@ -1343,6 +1484,7 @@ export class WeatherDataService {
     return persistentAnomaly;
   }
 
+  // Used to add the season to the data structure when reading the raw data from a file
   getSeason(index: number): number
   {
     // Winter: Dec 20 - Mar 22  92 days:    12/20 - 3/22
@@ -1376,6 +1518,7 @@ export class WeatherDataService {
       if (anomalies[i].duration > longest) longest = anomalies[i].duration;
     }
     longest++;
+    console.log('THe longest duration is: ' + longest);
     // Initialize the arrays of Point structs so all 'longest' Point objects have a value
     this.positiveAnomalyDistribution = Array.from({ length: longest }, () => ({
       x: 0,

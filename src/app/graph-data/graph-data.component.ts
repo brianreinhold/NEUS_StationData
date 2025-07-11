@@ -23,20 +23,20 @@ export class GraphDataComponent implements AfterViewInit{
 
   // Assume these are provided by the user dynamically
   startIndex: number = 0; // Default starting index
-  endIndex: number = 720;  // Default ending index
-  hrs: number = 720;  // 30 days
-  offset: number = 32;
+  endIndex: number = 2190;  // Default ending index
+  hrs: number = 2190;  // 1/4 of 365 day year
+  offset: number = 32; // Set the blue color for temps under 32 instead of 0 in raw data plots
   
   // Has to appear before the getItemColor in the series definition
   getItemColor = (dataItem: any) => 
     {
       if (dataItem.datum.temperature > 0) 
       {
-        return { fill: 'rgb(255, 50, 0)' };
+        return { fill: 'rgb(255, 50, 0)' };  // color of temps above 32 F for raw data. Above 0 for anomaly data
       } 
       else 
       {
-        return { fill: 'rgb(0, 150, 255)' };
+        return { fill: 'rgb(0, 150, 255)' }; // Color of temps below 32 F for raw data. Below 0 for anomaly data
       }
     };
 
@@ -48,7 +48,7 @@ export class GraphDataComponent implements AfterViewInit{
     yName: "Temperature",
     xName: "Date",
     itemStyler: this.getItemColor,
-    tooltip: {
+    tooltip: {  // The information to be displayed when one mouses over a bar in the graph
       renderer: (params: AgBarSeriesTooltipRendererParams<any>): string | AgTooltipRendererResult => {
         //console.log(params);
         const value: number = params.datum[params.yKey];
@@ -61,7 +61,7 @@ export class GraphDataComponent implements AfterViewInit{
     },
   };
 
-  windSeries: AgLineSeriesOptions = 
+  windSeries: AgLineSeriesOptions =     // Line series for wind data plotted on the same chart as temperature bars
   {
     type: 'line', 
     xKey: 'date', 
@@ -81,6 +81,7 @@ export class GraphDataComponent implements AfterViewInit{
               public weatherDataService: WeatherDataService)
   {
     this.dataType = this.weatherDataService.RAW_DATA;
+    // Drop down showing plot options
     this.options = [
       { value: '', label: '-- Data Options --' },
       { value: this.weatherDataService.RAW_DATA, label: 'Raw data' },
@@ -90,11 +91,16 @@ export class GraphDataComponent implements AfterViewInit{
     ];
   }
 
+  // On first opening app this will be hit and the data not loaded so the hourlyData.length will be 0
+  // When we return to the 'bar' charts sets from the line series set hourlyData.length will not be zero
+  // since the data from the file has been loaded.
+  // When the hourlyData.length is zero the html will only display the option to load the file.
   ngAfterViewInit(): void 
   { 
     if (this.weatherDataService.hourlyData.length > 0) this.displayData();
   }
 
+  // Called when the user clicks on option to load data file
   triggerFileInput() 
   {
     const fileInput = document.getElementById('fileInput') as HTMLInputElement;
@@ -104,6 +110,7 @@ export class GraphDataComponent implements AfterViewInit{
     }
   }
 
+  // Here we load the data from the file.
   async onFileSelected(event: Event): Promise<void> 
   {
     const input = event.target as HTMLInputElement;
@@ -114,6 +121,9 @@ export class GraphDataComponent implements AfterViewInit{
       {
         await this.weatherDataService.loadCSVFileFromUserSelection(file);
         console.log('Weather data loaded into hourlyData');
+        // Here we add to data struct a code for what season the hourly is in
+        // This turned out to be convenient since we analyized the data by season 
+        // so frequently. In addition we defined our own seasonal periods.
         for (let i: number = 0; i < this.weatherDataService.hourlyData.length; i++)
         {
           this.weatherDataService.hourlyData[i].season = this.weatherDataService.getSeason(i);
@@ -162,6 +172,8 @@ export class GraphDataComponent implements AfterViewInit{
     // Load weather data
     //await this.weatherDataService.loadCSVFile("assets/MWOBS Hourly temp_wind_PW 1935_2025.csv");
     console.log("Now graph the data");
+    // Make a copy of the data since we are going to subtract an offset from it so that 32 becomes 0 and positive
+    // values will be read and neagive blue.
     this.weatherDataService.weatherData = this.weatherDataService.hourlyData.slice(this.startIndex, this.endIndex).
                     map((entry) => ({ ...entry })); // Create a shallow copy of each object
     for (let i: number = 0; i < this.weatherDataService.weatherData.length; i++)
@@ -329,6 +341,7 @@ export class GraphDataComponent implements AfterViewInit{
       console.log('Selected value:', selectedValue);
       if (selectedValue === this.weatherDataService.ANOMALY_AMPLITUDES)
       {
+        // Compute the deviations if they have not already been computed
         this.weatherDataService.compute90YearSeasonalCycle();
         this.router.navigate(['/graph-deviations'])
         return;
@@ -435,7 +448,7 @@ export class GraphDataComponent implements AfterViewInit{
   {
     console.log("Data type being displayed: " + this.dataType);
     this.weatherDataService.weatherData = this.weatherDataService.hourlyData.slice(this.startIndex, this.endIndex).
-        map((entry) => ({ ...entry })); // Create a shallow copy of each object so theoriginal is not modified
+        map((entry) => ({ ...entry })); // Create a shallow copy of each object so the original is not modified
     if (this.dataType === this.weatherDataService.RAW_DATA)
     {
       for (let i: number = 0; i < this.weatherDataService.weatherData.length; i++)
