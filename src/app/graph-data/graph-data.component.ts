@@ -1,18 +1,17 @@
-import { Component, Inject, HostListener, AfterViewInit, ChangeDetectorRef } from '@angular/core';
+import { Component, Inject, HostListener, AfterViewInit, ChangeDetectorRef, DOCUMENT } from '@angular/core';
 import { AgChartsModule } from 'ag-charts-angular';
 import { AgAxisLabelFormatterParams, AgBarSeriesOptions, AgBarSeriesTooltipRendererParams, AgCartesianChartOptions, 
           AgLineSeriesOptions, AgTooltipRendererResult} from 'ag-charts-community';
 import { HourlyData, WeatherDataService, daysToStartOfMonth } from '../services/weather-data.service';
 
-import { CommonModule, DOCUMENT, NgIf } from '@angular/common';
+
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
 
 @Component({
   selector: 'app-graph-data',
-  imports: [AgChartsModule, NgIf, CommonModule, FormsModule // Required for [(ngModel)]
-  ],
+  imports: [AgChartsModule, FormsModule],
   templateUrl: './graph-data.component.html',
   styleUrl: './graph-data.component.css'
 })

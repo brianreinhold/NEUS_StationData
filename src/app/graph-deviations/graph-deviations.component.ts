@@ -1,16 +1,16 @@
-import { AfterViewInit, ChangeDetectorRef, Component, HostListener, Inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, HostListener, Inject, DOCUMENT } from '@angular/core';
 import { HourlyData, MonthlyAverage, MonthlySeries, Point, WeatherDataService } from '../services/weather-data.service';
 import { Router } from '@angular/router';
 import { AgChartsModule } from 'ag-charts-angular';
 import { AgCartesianChartOptions, 
           AgLineSeriesOptions, AgLineSeriesTooltipRendererParams} from 'ag-charts-community';
-import { NgIf, CommonModule, DOCUMENT } from '@angular/common';
+
 import { FormsModule } from '@angular/forms';
 
 
 @Component({
   selector: 'app-graph-deviations',
-  imports: [AgChartsModule, NgIf, CommonModule, FormsModule],
+  imports: [AgChartsModule, FormsModule],
   templateUrl: './graph-deviations.component.html',
   styleUrl: './graph-deviations.component.css'
 })

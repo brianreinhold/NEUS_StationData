@@ -1,42 +1,54 @@
 <section class="page">
-  <div class="custom-file-upload" *ngIf="weatherDataService.hourlyData.length === 0">
-    <label for="fileInput" class="custom-label">Load weather data file: MWOBS Hourly temp_wind_PW 1935_2025.csv</label>
-    <button class="custom-button" (click)="triggerFileInput()">Load File</button>
-    <span class="file-name">No file chosen</span>
-    <input id="fileInput" type="file" (change)="onFileSelected($event)" class="hidden-input" />
-  </div>
+  @if (weatherDataService.hourlyData.length === 0) {
+    <div class="custom-file-upload">
+      <label for="fileInput" class="custom-label">Load weather data file: MWOBS Hourly temp_wind_PW 1935_2025.csv</label>
+      <button class="custom-button" (click)="triggerFileInput()">Load File</button>
+      <span class="file-name">No file chosen</span>
+      <input id="fileInput" type="file" (change)="onFileSelected($event)" class="hidden-input" />
+    </div>
+  }
 
-  <h2 *ngIf="weatherDataService.hourlyData.length > 0" class="header-two">{{getHeader()}}</h2>
-  <div class="slider-container" *ngIf="weatherDataService.hourlyData.length > 0">
-    <span *ngIf="weatherDataService.hourlyData.length > 0">
-      <!-- The (change) event in Angular is triggered only after the input loses focus (i.e., when you press 
-           enter or click outside the field). To have the component respond immediately as you type, 
-           use the (input) event instead of (change). The (input) event fires every time the user 
-           modifies the input value, regardless of whether they press enter or change focus. -->
-      <input type="number" [(ngModel)]="hrs" class="custom-button" (change)="onPageSizeUpdate($event)" />
-      <label class='custom-label' >hrs/page&nbsp;&nbsp;</label>
-      <button class="move" (click)="moveInData('pageleft')">&#9664; {{getPage()}}</button>
-      <button class="move" (click)="moveInData('dayleft')">&#9664; {{getDay()}}</button>
-      <button class="move" (click)="moveInData('hrleft')">&#9664; {{getHr()}}</button>
-      <label class='custom-label' >&nbsp;Start Date: {{getDate(startIndex)}}&nbsp;</label>
-      <button class="move" (click)="moveInData('hrright')">&#9654; {{getHr()}}</button>
-      <button class="move" (click)="moveInData('dayright')">&#9654; {{getDay()}}</button>
-      <button class="move" (click)="moveInData('pageright')">&#9654; {{getPage()}}</button>
-      <select class="custom-button" (change)="onDropdownChange($event)" [(ngModel)]="dataType">
-        <option *ngFor="let option of options" [value]="option.value">
-          {{ option.label }}
-        </option>
-      </select>
-    </span>
-    <!-- An input of of type 'range' is a slider -->
-    <input id="startIndex" type="range" min="0" [max]="getMaxDataPoints()" [(ngModel)]="startIndex"
-      (input)="onStartIndexChange($event)" class="slider" />
-  </div>
+  @if (weatherDataService.hourlyData.length > 0) {
+    <h2 class="header-two">{{getHeader()}}</h2>
+  }
+  @if (weatherDataService.hourlyData.length > 0) {
+    <div class="slider-container">
+      @if (weatherDataService.hourlyData.length > 0) {
+        <span>
+          <!-- The (change) event in Angular is triggered only after the input loses focus (i.e., when you press
+          enter or click outside the field). To have the component respond immediately as you type,
+          use the (input) event instead of (change). The (input) event fires every time the user
+          modifies the input value, regardless of whether they press enter or change focus. -->
+          <input type="number" [(ngModel)]="hrs" class="custom-button" (change)="onPageSizeUpdate($event)" />
+          <label class='custom-label' >hrs/page&nbsp;&nbsp;</label>
+          <button class="move" (click)="moveInData('pageleft')">&#9664; {{getPage()}}</button>
+          <button class="move" (click)="moveInData('dayleft')">&#9664; {{getDay()}}</button>
+          <button class="move" (click)="moveInData('hrleft')">&#9664; {{getHr()}}</button>
+          <label class='custom-label' >&nbsp;Start Date: {{getDate(startIndex)}}&nbsp;</label>
+          <button class="move" (click)="moveInData('hrright')">&#9654; {{getHr()}}</button>
+          <button class="move" (click)="moveInData('dayright')">&#9654; {{getDay()}}</button>
+          <button class="move" (click)="moveInData('pageright')">&#9654; {{getPage()}}</button>
+          <select class="custom-button" (change)="onDropdownChange($event)" [(ngModel)]="dataType">
+            @for (option of options; track option) {
+              <option [value]="option.value">
+                {{ option.label }}
+              </option>
+            }
+          </select>
+        </span>
+      }
+      <!-- An input of of type 'range' is a slider -->
+      <input id="startIndex" type="range" min="0" [max]="getMaxDataPoints()" [(ngModel)]="startIndex"
+        (input)="onStartIndexChange($event)" class="slider" />
+      </div>
+    }
 
-  <!-- This displays the chart. Not sure how it works. But it comes from 'options' -->
-  <div id="chartContainer" class="data-chart" *ngIf="weatherDataService.hourlyData.length > 0">
-    <ag-charts [options]="chartOptions">
-    </ag-charts>
-  </div>
-</section>
+    <!-- This displays the chart. Not sure how it works. But it comes from 'options' -->
+    @if (weatherDataService.hourlyData.length > 0) {
+      <div id="chartContainer" class="data-chart">
+        <ag-charts [options]="chartOptions">
+        </ag-charts>
+      </div>
+    }
+  </section>
 

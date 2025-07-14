@@ -1,47 +1,57 @@
 <section class="page">
- 
-    <h2 class="header-two" >{{getHeader()}}</h2>
-    <div class="header-container">
-      <span *ngIf="weatherDataService.hourlyData.length > 0">
+
+  <h2 class="header-two" >{{getHeader()}}</h2>
+  <div class="header-container">
+    @if (weatherDataService.hourlyData.length > 0) {
+      <span>
         <select class="custom-button" (change)="onDropdownChange($event)" [(ngModel)]="dataType">
-          <option *ngFor="let option of options" [value]="option.value">
-            {{ option.label }}
-          </option>
+          @for (option of options; track option) {
+            <option [value]="option.value">
+              {{ option.label }}
+            </option>
+          }
         </select>
-        <span *ngIf="dataType===weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS || 
-                     dataType===weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS ||
-                     dataType===weatherDataService.PLOT_N_YEAR_VARIANCES ||
-                     dataType===weatherDataService.PLOT_N_YEAR_VARIANCES_WINDS">
-          <label class='custom-label' for="startIndex">Select number of years:</label>
-          <input type="number" [(ngModel)]="noOfYears" class="custom-button custom-number" (change)="onChangeOfYearsUpdate($event)"/>
-        </span>
-        <span *ngIf="dataType===weatherDataService.ANOMALY_DURATIONS_90YR || dataType===weatherDataService.ANOMALY_DURATIONS_SEASON_90YR">
-          <label class='custom-label' >Upper Range</label>
-          <input type="number" [(ngModel)]="upperRange" class="custom-button custom-number" (change)="onChangeOfRangeUpdate($event)"/>
-          <label class='custom-label' for="startIndex">Select threshold:</label>
-          <input type="number" [(ngModel)]="threshold" class="custom-button custom-number" (change)="onChangeOfThresholdUpdate($event)"/>
-          <label class='custom-label' for="startIndex">°F</label>
-        </span>
-        <span *ngIf="dataType===weatherDataService.ANOMALY_DURATIONS_30YR || dataType===weatherDataService.ANOMALY_DURATIONS_SEASON_30YR">
-          <label class='custom-label' >Upper Range</label>
-          <input type="number" [(ngModel)]="upperRange" class="custom-button custom-number" (change)="onChangeOfRangeUpdate($event)"/>
-          <label class='custom-label' for="startIndex">Select threshold:</label>
-          <input type="number" [(ngModel)]="threshold" class="custom-button custom-number" (change)="onChangeOfThresholdUpdate($event)"/>
-          <label class='custom-label' for="startIndex">°F&nbsp;&nbsp;&nbsp;&nbsp;Seasons:</label>
-          <input type="checkbox" [(ngModel)]="selectSeason[weatherDataService.WINTER]" class="custom-button custom-season" (change)="onChangeOfSeasonUpdate($event)"/>
-          <label  for="startIndex">❄️</label>
-          <input type="checkbox" [(ngModel)]="selectSeason[weatherDataService.SPRING]" class="custom-button custom-season" (change)="onChangeOfSeasonUpdate($event)"/>
-          <label  for="startIndex">🌼</label>
-          <input type="checkbox" [(ngModel)]="selectSeason[weatherDataService.SUMMER]" class="custom-button custom-season" (change)="onChangeOfSeasonUpdate($event)"/>
-          <label  for="startIndex">🌞</label>
-          <input type="checkbox" [(ngModel)]="selectSeason[weatherDataService.FALL]" class="custom-button custom-season" (change)="onChangeOfSeasonUpdate($event)"/>
-          <label  for="startIndex">🍁</label>
-        </span>
+        @if (dataType===weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS ||
+          dataType===weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS ||
+          dataType===weatherDataService.PLOT_N_YEAR_VARIANCES ||
+          dataType===weatherDataService.PLOT_N_YEAR_VARIANCES_WINDS) {
+          <span>
+            <label class='custom-label' for="startIndex">Select number of years:</label>
+            <input type="number" [(ngModel)]="noOfYears" class="custom-button custom-number" (change)="onChangeOfYearsUpdate($event)"/>
+          </span>
+        }
+        @if (dataType===weatherDataService.ANOMALY_DURATIONS_90YR || dataType===weatherDataService.ANOMALY_DURATIONS_SEASON_90YR) {
+          <span>
+            <label class='custom-label' >Upper Range</label>
+            <input type="number" [(ngModel)]="upperRange" class="custom-button custom-number" (change)="onChangeOfRangeUpdate($event)"/>
+            <label class='custom-label' for="startIndex">Select threshold:</label>
+            <input type="number" [(ngModel)]="threshold" class="custom-button custom-number" (change)="onChangeOfThresholdUpdate($event)"/>
+            <label class='custom-label' for="startIndex">°F</label>
+          </span>
+        }
+        @if (dataType===weatherDataService.ANOMALY_DURATIONS_30YR || dataType===weatherDataService.ANOMALY_DURATIONS_SEASON_30YR) {
+          <span>
+            <label class='custom-label' >Upper Range</label>
+            <input type="number" [(ngModel)]="upperRange" class="custom-button custom-number" (change)="onChangeOfRangeUpdate($event)"/>
+            <label class='custom-label' for="startIndex">Select threshold:</label>
+            <input type="number" [(ngModel)]="threshold" class="custom-button custom-number" (change)="onChangeOfThresholdUpdate($event)"/>
+            <label class='custom-label' for="startIndex">°F&nbsp;&nbsp;&nbsp;&nbsp;Seasons:</label>
+            <input type="checkbox" [(ngModel)]="selectSeason[weatherDataService.WINTER]" class="custom-button custom-season" (change)="onChangeOfSeasonUpdate($event)"/>
+            <label  for="startIndex">❄️</label>
+            <input type="checkbox" [(ngModel)]="selectSeason[weatherDataService.SPRING]" class="custom-button custom-season" (change)="onChangeOfSeasonUpdate($event)"/>
+            <label  for="startIndex">🌼</label>
+            <input type="checkbox" [(ngModel)]="selectSeason[weatherDataService.SUMMER]" class="custom-button custom-season" (change)="onChangeOfSeasonUpdate($event)"/>
+            <label  for="startIndex">🌞</label>
+            <input type="checkbox" [(ngModel)]="selectSeason[weatherDataService.FALL]" class="custom-button custom-season" (change)="onChangeOfSeasonUpdate($event)"/>
+            <label  for="startIndex">🍁</label>
+          </span>
+        }
       </span>
-    </div>
-  
-    <div id="chartContainer2" class="data-chart" >
-      <ag-charts [options]="chartOptions">
-      </ag-charts>
-    </div>
-  </section>
+    }
+  </div>
+
+  <div id="chartContainer2" class="data-chart" >
+    <ag-charts [options]="chartOptions">
+    </ag-charts>
+  </div>
+</section>
