@@ -369,6 +369,47 @@ export class WeatherDataService {
                   index >= daysToStartOfSeason[this.SPRING] ? this.SPRING : this.WINTER;
   }
 
+  exportMonthlyDataSeriesCsv(series: MonthlySeries[]): void 
+  {
+    const csv = this.generateCsvFromMonthlyDataSeries(series); // assuming your data is here
+    this.downloadCsv('MonthlyDataSeries.csv', csv);
+  }
+  generateCsvFromMonthlyDataSeries(series: MonthlySeries[]): string
+  {
+    const separator = ',';
+    const headers = ['Month', 'Year', 'Temperature', 'WindSpeed'];
+    const rows = [headers.join(separator)];
+
+    series.forEach(entry => 
+      {
+        entry.averages.forEach(avg => 
+          {
+            const row = [
+              entry.month,
+              avg.year,
+              avg.temperature,
+              avg.windSpeed
+            ].join(separator);
+            rows.push(row);
+          });
+      });
+
+    return rows.join('\n');
+  }
+  downloadCsv(filename: string, csvContent: string): void 
+  {
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+
+    a.setAttribute('href', url);
+    a.setAttribute('download', filename);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
   //================================= READING DATA FROM CVS FILE and LOADING RAW DATA
   /**
    * Read the raw data from the cvs file. 

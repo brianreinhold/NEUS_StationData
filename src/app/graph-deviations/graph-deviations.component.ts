@@ -184,6 +184,7 @@ export class GraphDeviationsComponent implements AfterViewInit
     if (this.chartOptions.axes && this.chartOptions.axes[1] && this.chartOptions.axes[1].title) this.chartOptions.axes[1].title.text = 'Temperature °F';
     for (let i: number = this.weatherDataService.JAN; i <= this.weatherDataService.ANN; i++)
     {
+      
       this.addAverageLineSeries(this.weatherDataService.COLORS[i], 
                                 this.weatherDataService.LABELS[i], 
                                 this.weatherDataService.monthlyRunningMeanSeries[i].averages, true);
