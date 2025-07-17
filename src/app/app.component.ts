@@ -19,6 +19,6 @@ export class AppComponent {
 
   async displayTemperatures(): Promise<void>
   {
-    this.router.navigate(['/graph-data'])
+    this.router.navigate(['/ngx-graph-data'])
   }
 }

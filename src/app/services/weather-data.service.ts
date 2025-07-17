@@ -158,6 +158,14 @@ export class WeatherDataService {
   readonly ANOMALY_DURATIONS_SEASON_30YR: string = 'anomalyLenSeason30'
   readonly RAW_DATA: string = 'rawData';
 
+  readonly RAW_DATA_WIND: string = 'rawDataWind';
+  readonly PLOT_90_YEAR_SEASONAL_CYCLE_WIND: string = 'plot90cycleWind';
+  readonly REMOVE_90_YEAR_SEASONAL_CYCLE_WIND: string = 'remove90cycleWind';
+  
+
+  readonly NGX_CHARTS: string = 'ngxCharts'
+  readonly AG_CHARTS: string = 'agCharts'
+
   readonly REMOVE_90_YEAR_SEASONAL_CYCLE: string = 'remove90cycle';
   readonly PLOT_90_YEAR_SEASONAL_CYCLE: string = 'plot90cycle';
   readonly PLOT_SEASONAL_CYCLES: string = 'plot30cycle';
@@ -367,47 +375,6 @@ export class WeatherDataService {
               index >= daysToStartOfSeason[this.FALL] ? this.FALL :
                 index >= daysToStartOfSeason[this.SUMMER] ? this.SUMMER :
                   index >= daysToStartOfSeason[this.SPRING] ? this.SPRING : this.WINTER;
-  }
-
-  exportMonthlyDataSeriesCsv(series: MonthlySeries[]): void 
-  {
-    const csv = this.generateCsvFromMonthlyDataSeries(series); // assuming your data is here
-    this.downloadCsv('MonthlyDataSeries.csv', csv);
-  }
-  generateCsvFromMonthlyDataSeries(series: MonthlySeries[]): string
-  {
-    const separator = ',';
-    const headers = ['Month', 'Year', 'Temperature', 'WindSpeed'];
-    const rows = [headers.join(separator)];
-
-    series.forEach(entry => 
-      {
-        entry.averages.forEach(avg => 
-          {
-            const row = [
-              entry.month,
-              avg.year,
-              avg.temperature,
-              avg.windSpeed
-            ].join(separator);
-            rows.push(row);
-          });
-      });
-
-    return rows.join('\n');
-  }
-  downloadCsv(filename: string, csvContent: string): void 
-  {
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-
-    a.setAttribute('href', url);
-    a.setAttribute('download', filename);
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
   }
 
   //================================= READING DATA FROM CVS FILE and LOADING RAW DATA

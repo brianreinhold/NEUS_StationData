@@ -87,6 +87,7 @@ export class GraphDataComponent implements AfterViewInit{
       { value: this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE, label: 'Remove 90-year seasonal cycle' },
       { value: this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE, label: '90-year seasonal cycle' },
       { value: this.weatherDataService.ANOMALY_AMPLITUDES, label: 'Means, Anomaly amplitudes and durations' },
+      { value: this.weatherDataService.NGX_CHARTS, label: 'View exportable charts (slower display)' },
     ];
   }
 
@@ -145,7 +146,7 @@ export class GraphDataComponent implements AfterViewInit{
     this.updateRange(this.startIndex, this.startIndex + this.hrs);
   }
 
-    /**
+  /**
    * Gets the header text to appear at the top of the page depending upon what one is looking at
    * @returns header text string
    */
@@ -190,6 +191,7 @@ export class GraphDataComponent implements AfterViewInit{
 
   generateChart(newData: HourlyData[]): void 
   {
+    console.log("startIndex: " + this.startIndex + " endIndex: " + this.endIndex);
     const chartContainer = this.document.getElementById('chartContainer');
     if (!chartContainer) 
     {
@@ -323,6 +325,10 @@ export class GraphDataComponent implements AfterViewInit{
     {
       this.endIndex = this.weatherDataService.hourlyData.length - 1;
     }
+    if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE)
+    {
+      if (this.endIndex > this.weatherDataService.seasonalData90.length) this.endIndex = this.weatherDataService.seasonalData90.length - 1
+    }
     this.updateRange(this.startIndex, this.endIndex);
   }
 
@@ -338,6 +344,11 @@ export class GraphDataComponent implements AfterViewInit{
     if (selectedValue) 
     {
       console.log('Selected value:', selectedValue);
+      if (selectedValue === this.weatherDataService.NGX_CHARTS)
+      {
+        this.router.navigate(['/ngx-graph-data'])
+        return
+      }
       if (selectedValue === this.weatherDataService.ANOMALY_AMPLITUDES)
       {
         // Compute the deviations if they have not already been computed
