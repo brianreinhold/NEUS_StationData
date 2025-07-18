@@ -359,7 +359,7 @@ export class NgxGraphDataComponent
       {
         // Compute the deviations if they have not already been computed
         this.weatherDataService.compute90YearSeasonalCycle();
-        this.router.navigate(['/graph-deviations'])
+        this.router.navigate(['/ngx-graph-deviations'])
         return;
       }
       //if (this.dataType === selectedValue) return;  // Nothing to do. Already selected

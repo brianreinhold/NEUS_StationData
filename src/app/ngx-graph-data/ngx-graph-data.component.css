@@ -156,3 +156,8 @@ ngx-charts-bar-vertical {
   width: 100%;
   height: 100%;
 }
+
+ngx-charts-line-chart {
+  width: 100%;
+  height: 100%;
+}
