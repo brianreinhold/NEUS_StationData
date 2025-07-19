@@ -3,6 +3,16 @@
   background: linear-gradient(rgb(199, 229, 255), rgb(252, 252, 228));
 }
 
+.header-two {
+  display: flex; /* Arrange children side by side */
+  align-items: center; /* Vertically center items */
+  justify-content: center; /* Horizontally center the whole group */
+  gap: 1rem; /* Optional: adds space between header and button */
+  margin-left: auto;
+  margin-right: auto;
+  text-align: center;
+}
+
 .header-container {
   display: flex;
   flex-direction: column;
@@ -85,4 +95,16 @@
 ngx-charts-line-chart {
   width: 100%;
   height: 100%;
+}
+
+button.inactive 
+{
+  opacity: 0.4;
+}
+
+.custom-legend {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
 }

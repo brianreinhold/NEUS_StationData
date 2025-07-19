@@ -34,8 +34,12 @@ export class NgxGraphDeviationsComponent {
   upperRange: number = 0;
   selectSeason: boolean[] = [true, false, false, false]; // winter, spring, summer, fall
 
-  deviationLineData: NgxSeries[] = [];
-  deviationCustomColors: { name: string; value: string }[] = [];  // ngx-charts uses this to color the lines
+  deviationLineData: NgxSeries[] = [];  // We will use this to display the legend allowing us to toggle lines and keep the original legend
+  deviationCustomColors: { name: string; value: string; enabled: boolean }[] = []; // We will use this to display the legend
+
+  deviationLineDataFiltered: NgxSeries[] = [];  // Filtered version which is used in order to turn off lines
+  deviationCustomColorsFiltered: { name: string; value: string; enabled: boolean }[] = [];  // ngx-charts uses this to color the lines that are currently displayed
+
   xAxisLabel: string = '';
   yAxisLabel: string = '';
 
@@ -72,6 +76,54 @@ options: { value: string; label: string }[] = [];
   ngAfterViewInit(): void 
   {
     this.displayData();
+  }
+
+  exportChartAsSVG() 
+  {
+    let filename: string = 'lineChart.svg';
+    setTimeout(() => 
+      {
+        const chartContainer = document.querySelector('.chart-container');
+        const svgElement = chartContainer?.querySelector('svg');
+        if (!svgElement) {
+          console.error('SVG element not found');
+          return;
+        }
+        // Needed to make the vertical grid lines visible in the svg
+        const gridLines = document.querySelectorAll('.gridline-path-vertical');
+        gridLines.forEach(line => {
+          line.setAttribute('stroke', '#ccc');         // or any visible color
+          line.setAttribute('stroke-width', '1');
+          line.setAttribute('opacity', '1');
+          line.setAttribute('display', 'inline');
+        });
+
+        // Needed to make the horizontal grid lines visible in the svg
+        const gridLinesHorz = document.querySelectorAll('.gridline-path-horizontal');
+        gridLinesHorz.forEach(line => {
+          line.setAttribute('stroke', '#ccc');         // or any visible color
+          line.setAttribute('stroke-width', '1');
+          line.setAttribute('opacity', '1');
+          line.setAttribute('display', 'inline');
+        });
+        
+        // Removes shading in the downloaded svg.
+        const hoverLayers = svgElement?.querySelectorAll('.tooltip, .active, .line-highlight, .circle');
+        hoverLayers?.forEach(el => el.remove());
+        // continue with export logic...
+        const svgData = new XMLSerializer().serializeToString(svgElement);
+        const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        URL.revokeObjectURL(url);
+      }, 0);
   }
 
   displayData(): void
@@ -131,21 +183,9 @@ options: { value: string; label: string }[] = [];
 
   loadAnomalyAmplitudes(): void
   {
-    this.deviationLineData = []
     this.lowerCount = this.findIndexOfFirstY2D(this.weatherDataService.deviations, 1);
     this.upperCount = this.findIndexOfLastY2D(this.weatherDataService.deviations, 1);
     console.log('Range:' + this.lowerCount + ' to ' + this.upperCount);
-    // this.addDeviationLineSeries('rgb(255, 50, 0)', '1935-1945', this.weatherDataService.deviations[0].slice(this.lowerCount, this.upperCount));
-    // this.addDeviationLineSeries('rgb(255, 100, 0)', '1945-1955', this.weatherDataService.deviations[1].slice(this.lowerCount, this.upperCount));
-    // this.addDeviationLineSeries('rgb(255, 200, 0)', '1955-1965', this.weatherDataService.deviations[2].slice(this.lowerCount, this.upperCount));
-    // this.addDeviationLineSeries('rgb(100, 200, 0)', '1965-1975', this.weatherDataService.deviations[3].slice(this.lowerCount, this.upperCount));
-    // this.addDeviationLineSeries('rgb(0, 150, 0)', '1975-1985', this.weatherDataService.deviations[4].slice(this.lowerCount, this.upperCount));
-    // this.addDeviationLineSeries('rgb(0, 100, 100)', '1985-1995', this.weatherDataService.deviations[5].slice(this.lowerCount, this.upperCount));
-    // this.addDeviationLineSeries('rgb(0, 100, 200)', '1995-2005', this.weatherDataService.deviations[6].slice(this.lowerCount, this.upperCount));
-    // this.addDeviationLineSeries('rgb(0, 0, 255)', '2005-2015', this.weatherDataService.deviations[7].slice(this.lowerCount, this.upperCount));
-    // this.addDeviationLineSeries('rgb(0, 0, 150)', '2015-2025', this.weatherDataService.deviations[8].slice(this.lowerCount, this.upperCount));
-
-
 
     const labels = [
       '1935-1945', '1945-1955', '1955-1965', '1965-1975',
@@ -160,23 +200,74 @@ options: { value: string; label: string }[] = [];
 
     const count = Math.min(this.weatherDataService.deviations.length, labels.length, colors.length);
 
-    this.deviationLineData = Array.from({ length: count }, (_, i) =>
-      this.convertDeviationSeries(
-        labels[i],
-        this.weatherDataService.deviations[i].slice(this.lowerCount, this.upperCount)
-      )
-    );
+    // Do only if the original arrays have not been populated. Create both the original and
+    // filtered which at the start will be the same. Once created, we work on just the filtered arrays
+    if (this.deviationLineData.length === 0)
+    {
+      this.deviationLineData = Array.from({ length: count }, (_, i) =>
+        this.convertDeviationSeriesWithLog(
+          labels[i],
+          this.weatherDataService.deviations[i].slice(this.lowerCount, this.upperCount),
+          true
+        )
+      );
 
-    this.deviationCustomColors = Array.from({ length: count }, (_, i) => ({
-      name: labels[i],
-      value: colors[i]
-    }));
-    this.xAxisLabel = 'Number of Occurances';
-    this.yAxisLabel = 'Anomaly Amplitude °F';
+      // Copy the deviation array into the filtered array
+      this.deviationLineDataFiltered = this.copyDeviationArray(this.deviationLineData);
+
+      this.deviationCustomColors = Array.from({ length: count }, (_, i) => ({
+        name: labels[i],
+        value: colors[i],
+        enabled: true
+      }));
+      this.deviationCustomColorsFiltered = this.deviationCustomColors.slice();
+    }
+    this.xAxisLabel = 'Anomaly Amplitude °F';
+    this.yAxisLabel = 'Number of Occurances';
 
     this.cdr.detectChanges();
-
   }
+
+  copyDeviationArray(ngxSeriesArray: NgxSeries[]): NgxSeries[]
+  {
+    let copy: NgxSeries[] = []
+    for (let i = 0; i < ngxSeriesArray.length; i++)
+    {
+      let ngxSeries: NgxSeries = {name: ngxSeriesArray[i].name, series: []};
+      ngxSeries.series = ngxSeriesArray[i].series.slice();
+      copy.push(ngxSeries);
+    }
+    return copy;
+  }
+  
+  toggleSeries(name: string, index: number): void 
+  {
+    this.deviationCustomColors[index].enabled = !this.deviationCustomColors[index].enabled;
+
+    // Create a filtered data array based upon the button state
+    this.deviationLineDataFiltered = this.deviationLineData.filter((_, i) =>
+      this.deviationCustomColors[i].enabled
+    );
+    // Create a filtered color list based upon the button state
+    this.deviationCustomColorsFiltered = this.deviationCustomColors.filter(c => c.enabled);
+    this.cdr.detectChanges();
+  }
+
+  // This serves to plot only whole number values for things like counts
+  // on the y-axis. A forced workaround to ngx-charts inability to do log 
+  // plot scales. If a value to be plotted is between x.9 and (x+1).1 we
+  // return just x. Its not exact, but its close.
+  yAxisTickFormatting(val: number): string 
+  {
+    let actVal: number =  Math.pow(10, val);  // Undo the log value
+    let frac: number = actVal - Math.floor(actVal);
+    if (frac <= 0.1) actVal = actVal - frac;
+    if (frac >= 0.9) actVal = actVal - frac + 1;
+    console.log('frac: ' + frac + " val: " + actVal)
+    if (frac > 0.1 && frac < 0.9) return ''; // If the value is between x.1 and x.9 dont show (return empty string)
+    return actVal.toLocaleString();
+  }
+
 
   loadAnomalyAmplitudesSeasons(): void
   {
@@ -635,6 +726,24 @@ options: { value: string; label: string }[] = [];
   addDeviationLineSeries(color: string, seriesName: string, newData: Point[]): void
   {
     console.log('Adding lines series with new Data length: ' + newData.length);
+  }
+
+  convertDeviationSeriesWithLog(label: string, points: Point[], useLog: boolean): NgxSeries 
+  {
+    if (!useLog) return this.convertDeviationSeries(label, points);
+
+    const transformed: Point[] = [];
+
+    for (const p of points) 
+    {
+      const y = p.y > 0 ? Math.log10(p.y) : 1;
+      transformed.push(
+        {
+          x: p.x,
+          y,
+        });
+    }
+    return this.convertDeviationSeries(label, transformed);
   }
 
   convertDeviationSeries(label: string, points: Point[]): NgxSeries

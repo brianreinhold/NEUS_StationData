@@ -248,6 +248,9 @@ export class NgxGraphDataComponent
           console.error('SVG element not found');
           return;
         }
+        // Removes shading in the downloaded svg.
+        const hoverLayers = svgElement?.querySelectorAll('.tooltip, .active, .line-highlight, .circle');
+        hoverLayers?.forEach(el => el.remove());
         // continue with export logic...
         const svgData = new XMLSerializer().serializeToString(svgElement);
         const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });

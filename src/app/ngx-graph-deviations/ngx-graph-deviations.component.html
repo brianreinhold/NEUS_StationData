@@ -1,6 +1,9 @@
 <section class="page">
+  <div class="header-two">
+    <h2 >{{getHeader()}}</h2>
+    <button class="move" (click)="exportChartAsSVG()">Export Chart as SVG</button>
+  </div>
 
-  <h2 class="header-two" >{{getHeader()}}</h2>
   <div class="header-container">
     @if (weatherDataService.hourlyData.length > 0) {
       <span>
@@ -52,18 +55,34 @@
 
     @if (deviationLineData.length > 0) 
     {
+      <div class="custom-legend">
+        @for (series of deviationLineData; track series.name) 
+        {
+          <button
+            [class.inactive]="!deviationCustomColors[$index].enabled"
+            [style.background]="deviationCustomColors[$index].value" 
+            (click)="toggleSeries(series.name, $index)">
+            {{ series.name }}
+          </button>
+        }
+        @empty {
+          <p>No series available</p>
+        }
+      </div>
       <div class="chart-wrapper">
         <div class="chart-container">
           <ngx-charts-line-chart
-            [results]="deviationLineData"
-            [customColors]="deviationCustomColors"
+            [results]="deviationLineDataFiltered"
+            [customColors]="deviationCustomColorsFiltered"
             [xAxis]="true"
             [yAxis]="true"
-            [legend]="true"
+            [showGridLines]="true"
+            [legend]="false"
             [showXAxisLabel]="true"
             [showYAxisLabel]="true"
             [xAxisLabel]="xAxisLabel"
             [yAxisLabel]="yAxisLabel"
+            [yAxisTickFormatting]="yAxisTickFormatting"
             [tooltipDisabled]="false"
             [autoScale]="true">
           </ngx-charts-line-chart>
