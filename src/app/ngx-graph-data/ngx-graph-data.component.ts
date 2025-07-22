@@ -30,6 +30,9 @@ export class NgxGraphDataComponent
   customWindColors: { name: string; value: string }[] = [];  // ngx-charts uses this to color the lines
   chartVisible = true;
 
+  // yScaleMin: number = -50;
+  // yScaleMax: number = 75;
+
   constructor(@Inject(DOCUMENT) private document: Document,
               private router: Router,
               private cdr: ChangeDetectorRef, 
@@ -203,13 +206,13 @@ export class NgxGraphDataComponent
         //case this.weatherDataService.RAW_DATA_WIND:
 
         case this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE_WIND:
-          return 'Wind Speed deviation (mph)';
+          return 'Wind Speed deviation';
         case this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE:
-          return 'Temperature deviation (°F)';
-        //case this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE_WIND:
-        //  return 'Wind Speed (mph)';
+          return 'Temperature deviation';
+        case this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE:
+          return 'Temperature';
         case this.weatherDataService.RAW_DATA:
-          return 'Temperature (°F)';
+          return 'Temperature';
         default:
           return 'Value';
       }
@@ -219,14 +222,20 @@ export class NgxGraphDataComponent
   formatYAxisTick = (value: number): string => { // To make the bars swing around 32 F but keep the y-axis label correct for raw data and seasonal cycle
       if (this.dataType === this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE)
       {
-        return `${value}°F`;
+        let centigrade: string = ((value - 32) * 5 / 9).toFixed(1);
+        return `${value}°F (${centigrade}°C)`;
       }
-      if (this.dataType === this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE_WIND)
+      if (this.dataType === this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE_WIND ||
+          this.dataType === this.weatherDataService.RAW_DATA_WIND ||
+          this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE_WIND )
       {
-        return `${value}mph`;
+        let kph: string = (value * 1.6).toFixed(0);
+        return `${value}mph (${kph}kph)`;
       }
-      return `${value + 32}°F`;
+      let centigrade: string = ((value) * 5 / 9).toFixed(1);
+      return `${value + 32}°F  (${centigrade}°C)`;
     };
+    
   tooltipText = (data: any): string => {
       return `${data.name}: ${data.extra.originalValue}°F`;
     };
@@ -239,7 +248,7 @@ export class NgxGraphDataComponent
 
   exportChartAsSVG() 
   {
-    let filename: string = 'chart.svg';
+    let filename: string = this.getHeader() + ".svg";
     setTimeout(() => 
       {
         const chartContainer = document.querySelector('.chart-container');
@@ -248,6 +257,23 @@ export class NgxGraphDataComponent
           console.error('SVG element not found');
           return;
         }
+        // Needed to make the vertical grid lines visible in the svg
+        const gridLines = document.querySelectorAll('.gridline-path-vertical');
+        gridLines.forEach(line => {
+          line.setAttribute('stroke', '#ccc');         // or any visible color
+          line.setAttribute('stroke-width', '1');
+          line.setAttribute('opacity', '1');
+          line.setAttribute('display', 'inline');
+        });
+
+        // Needed to make the horizontal grid lines visible in the svg
+        const gridLinesHorz = document.querySelectorAll('.gridline-path-horizontal');
+        gridLinesHorz.forEach(line => {
+          line.setAttribute('stroke', '#ccc');         // or any visible color
+          line.setAttribute('stroke-width', '1');
+          line.setAttribute('opacity', '1');
+          line.setAttribute('display', 'inline');
+        });
         // Removes shading in the downloaded svg.
         const hoverLayers = svgElement?.querySelectorAll('.tooltip, .active, .line-highlight, .circle');
         hoverLayers?.forEach(el => el.remove());
@@ -373,6 +399,16 @@ export class NgxGraphDataComponent
       if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE || 
           this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE_WIND)
       {
+        // if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE)
+        // {
+        //   this.yScaleMin = 0;
+        //   this.yScaleMax = 55;
+        // }
+        // else if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE_WIND)
+        // {
+        //   this.yScaleMin = 20;
+        //   this.yScaleMax = 50;
+        // }
         this.weatherDataService.compute90YearSeasonalCycle();
         if (this.startIndex >= this.weatherDataService.seasonalData90.length)
         {
@@ -388,6 +424,16 @@ export class NgxGraphDataComponent
           this.endIndex = this.weatherDataService.seasonalData90.length - 1;
         }
       }
+      // else if (this.dataType === this.weatherDataService.RAW_DATA)
+      // {
+      //     this.yScaleMin = -50;
+      //     this.yScaleMax = 75;
+      // }
+      // else if (this.dataType === this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE)
+      // {
+      //     this.yScaleMin = -60;
+      //     this.yScaleMax = 45
+      // }
       this.updateRange(this.startIndex, this.endIndex)
     }
   }

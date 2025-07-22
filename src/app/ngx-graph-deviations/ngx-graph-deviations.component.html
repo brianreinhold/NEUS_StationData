@@ -1,5 +1,5 @@
 <section class="page">
-  <div class="header-two">
+  <div class="header-ngx">
     <h2 >{{getHeader()}}</h2>
     <button class="move" (click)="exportChartAsSVG()">Export Chart as SVG</button>
   </div>
@@ -83,6 +83,43 @@
             [xAxisLabel]="xAxisLabel"
             [yAxisLabel]="yAxisLabel"
             [yAxisTickFormatting]="yAxisTickFormatting"
+            [xAxisTickFormatting]="xAxisTickFormatting"
+            [tooltipDisabled]="false"
+            [autoScale]="true">
+          </ngx-charts-line-chart>
+        </div>
+      </div>
+    }
+    @else if (averageLineData.length > 0) 
+    {
+      <div class="custom-legend">
+        @for (series of averageLineData; track series.name) 
+        {
+          <button
+            [class.inactive]="!averageCustomColors[$index].enabled"
+            [style.background]="averageCustomColors[$index].value" 
+            (click)="toggleAverageSeries(series.name, $index)">
+            {{ series.name }}
+          </button>
+        }
+        @empty {
+          <p>No series available</p>
+        }
+      </div>
+      <div class="chart-wrapper">
+        <div class="chart-container">
+          <ngx-charts-line-chart
+            [results]="averageLineDataFiltered"
+            [customColors]="averageCustomColorsFiltered"
+            [xAxis]="true"
+            [yAxis]="true"
+            [showGridLines]="true"
+            [legend]="false"
+            [showXAxisLabel]="true"
+            [showYAxisLabel]="true"
+            [xAxisLabel]="xAxisLabel"
+            [yAxisLabel]="yAxisLabel"
+            [yAxisTickFormatting]="yAxisAveTickFormatting"
             [tooltipDisabled]="false"
             [autoScale]="true">
           </ngx-charts-line-chart>

@@ -65,7 +65,7 @@
             [showYAxisLabel]="true" 
             [xAxisLabel]="'Date'" 
             [yAxisLabel]="getYaxisLabel()"
-            [customColors]="customColors" 
+            [customColors]="customColors"
             [tooltipDisabled]="true">
           </ngx-charts-bar-vertical>
         </div>
@@ -79,11 +79,12 @@
             [results]="lineData"
             [xAxis]="true"
             [yAxis]="true"
+            [yAxisTickFormatting]="formatYAxisTick"
             [legend]="false"
             [showXAxisLabel]="true"
             [showYAxisLabel]="true"
             [xAxisLabel]="'Date'"
-            [yAxisLabel]="'Wind Speed (mph)'"
+            [yAxisLabel]="'Wind Speed'"
             [customColors]="customWindColors"
             [tooltipDisabled]="false">
           </ngx-charts-line-chart>

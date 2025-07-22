@@ -318,14 +318,18 @@ export class WeatherDataService {
   // For 90-year period
   positiveAnomalyDistribution: Point[] = [];
   negativeAnomalyDistribution: Point[] = [];
+  persistentAnomalyDistribution: Point[][] = Array.from({ length: 2 }, () => []); // For ngx-charts
   positiveAnomalyDistributionSeason: Point[][] = Array.from({ length: 4 }, () => []);
   negativeAnomalyDistributionSeason: Point[][] = Array.from({ length: 4 }, () => []);
+  persistentAnomalyDistributionSeason: Point[][] = Array.from({ length: 8 }, () => []); // For ngx-charts
 
   // For 30 year periods
   positiveAnomalyDistributions: Point[][] = Array.from({ length: 3 }, () => []);
   negativeAnomalyDistributions: Point[][] = Array.from({ length: 3 }, () => []);
+  persistentAnomalyDistributions: Point[][] = Array.from({ length: 6 }, () => []);  // For ngx-charts
   positiveAnomalyDistributionsSeason: Point[][][] = new Array(4).fill(null).map(() => new Array(3).fill(null).map(() => []));
   negativeAnomalyDistributionsSeason: Point[][][] = new Array(4).fill(null).map(() => new Array(3).fill(null).map(() => []));
+  persistentAnomalyDistributionsSeason: Point[][] = Array.from({ length: 24 }, () => []);  // For ngx-charts
 
   anomalyLen90Season: PersistentAnomalies[] = [{anomalies: [], threshold: 0}, 
                                          {anomalies: [], threshold: 0}, 
