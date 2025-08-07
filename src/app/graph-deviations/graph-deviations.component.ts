@@ -1,5 +1,5 @@
 import { AfterViewInit, ChangeDetectorRef, Component, HostListener, Inject, DOCUMENT } from '@angular/core';
-import { HourlyData, MonthlyAverage, MonthlySeries, Point, WeatherDataService } from '../services/weather-data.service';
+import { CubicCoefficients, HourlyData, MonthlyAverage, MonthlySeries, Point, QuadraticCoefficients, WeatherDataService } from '../services/weather-data.service';
 import { Router } from '@angular/router';
 import { AgChartsModule } from 'ag-charts-angular';
 import { AgCartesianChartOptions, 
@@ -24,7 +24,7 @@ export class GraphDeviationsComponent implements AfterViewInit
   startIndex: number = 0;
   numberOfHours: number = this.period;
   dataType: string = '';
-  noOfYears: number = 10;
+  noOfYears: number = 1;
   threshold: number = 20;   // 20-degree default threshold for persistent anomalies
   upperRange: number = 0;
   selectSeason: boolean[] = [true, false, false, false]; // winter, spring, summer, fall
@@ -45,6 +45,7 @@ export class GraphDeviationsComponent implements AfterViewInit
       { value: this.weatherDataService.ANOMALY_AMPLITUDES_30_YR_SEASONS, label: '30-year Anomaly amplitude distributions by season' },
       { value: this.weatherDataService.PLOT_MONTHLY_MEANS, label: 'Mean temperature over time' },
       { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS, label: 'N-year running mean temperature over time' },
+      { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_DEVS, label: 'N-year running mean temperature over time minus 90-yr average' },
       { value: this.weatherDataService.PLOT_N_YEAR_VARIANCES, label: 'N-year running mean temperature variances over time' },
       { value: this.weatherDataService.PLOT_MONTHLY_MEAN_WINDS, label: 'Mean wind over time' },
       { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS, label: 'N-year running mean wind over time' },
@@ -98,7 +99,7 @@ export class GraphDeviationsComponent implements AfterViewInit
       return 'Anomaly Amplitudes from ' + (-this.weatherDataService.deviationRange + this.lowerCount) + '°F to ' + 
                                           + (-this.weatherDataService.deviationRange + this.upperCount) + ' °F';
     }
-    if (this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_30_YR_SEASONS)
+    if (this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_30_YR_SEASONS )
     {
       return 'Anomaly Amplitudes from ' + (-this.weatherDataService.deviationRange + this.lowerCount) + '°F to ' + 
                                           + (-this.weatherDataService.deviationRange + this.upperCount) + ' °F';
@@ -188,6 +189,63 @@ export class GraphDeviationsComponent implements AfterViewInit
       this.addAverageLineSeries(this.weatherDataService.COLORS[i], 
                                 this.weatherDataService.LABELS[i], 
                                 this.weatherDataService.monthlyRunningMeanSeries[i].averages, true);
+      let fitData: MonthlyAverage[] = this.weatherDataService.computeBestFit(this.weatherDataService.monthlyRunningMeanSeries[i].averages, true);
+      this.addAverageLineSeries(this.weatherDataService.COLORS[i], 
+                                  this.weatherDataService.LABELS[i + 17], 
+                                  fitData, true);
+     }
+  }
+
+  loadNYearMonthlyAverageDepartures(): void
+  {
+    this.weatherDataService.computeNYearRunningMeans(this.noOfYears);
+    this.generateAveragesChart();
+    if (this.chartOptions.axes && this.chartOptions.axes[1] && this.chartOptions.axes[1].title) this.chartOptions.axes[1].title.text = 'Temperature °F';
+
+    this.weatherDataService.averageOfAverages.averages = []; // Clear array
+    for (let month: number = this.weatherDataService.JAN; month <= this.weatherDataService.ANN; month++)
+    {
+      let temp: number = 0;
+      let wind: number = 0;
+      for (let i: number = 0; i < this.weatherDataService.monthlyRunningMeanSeries[month].averages.length; i++)
+      {
+          temp = temp + this.weatherDataService.monthlyRunningMeanSeries[month].averages[i].temperature;
+          wind = wind + this.weatherDataService.monthlyRunningMeanSeries[month].averages[i].windSpeed;
+      }
+      let ave: MonthlyAverage = 
+        {
+          temperature: temp / this.weatherDataService.monthlyRunningMeanSeries[month].averages.length,
+          windSpeed: wind / this.weatherDataService.monthlyRunningMeanSeries[month].averages.length,
+          year: month.toString()
+        }
+      this.weatherDataService.averageOfAverages.averages.push(ave);
+      this.weatherDataService.averageOfAverages.month = month;
+    }
+
+    for (let i: number = this.weatherDataService.JAN; i <= this.weatherDataService.ANN; i++)
+    {
+      let devs: MonthlyAverage[] = [];
+      console.log("Average for period " + this.weatherDataService.monthlyRunningMeanSeries[i].month + " is " +
+                  this.weatherDataService.averageOfAverages.averages[i].temperature);
+      let tempSum: number = 0
+      for (let j: number = 0; j < this.weatherDataService.monthlyRunningMeanSeries[i].averages.length; j++)
+      {
+        let dev: MonthlyAverage = {
+          temperature: this.weatherDataService.monthlyRunningMeanSeries[i].averages[j].temperature -
+                      this.weatherDataService.averageOfAverages.averages[i].temperature,
+          windSpeed: this.weatherDataService.monthlyRunningMeanSeries[i].averages[j].windSpeed -
+                      this.weatherDataService.averageOfAverages.averages[i].windSpeed,
+          year: this.weatherDataService.monthlyRunningMeanSeries[i].averages[j].year
+        }
+        tempSum = tempSum + dev.temperature;
+        devs.push(dev);
+      }
+      console.log("Sum of devs " + tempSum);
+      this.addAverageLineSeries(this.weatherDataService.COLORS[i], this.weatherDataService.LABELS[i], devs, true);
+      let fitData: MonthlyAverage[] = this.weatherDataService.computeBestFit(devs, true);
+      this.addAverageLineSeries(this.weatherDataService.COLORS[i], 
+                                  this.weatherDataService.LABELS[i + 17], 
+                                  fitData, true);
     }
   }
 
@@ -518,6 +576,10 @@ export class GraphDeviationsComponent implements AfterViewInit
       {
         this.loadNYearMonthlyAverages();
       }
+      else if (selectedValue === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_DEVS)
+      {
+        this.loadNYearMonthlyAverageDepartures();
+      }
       else if (selectedValue === this.weatherDataService.PLOT_N_YEAR_VARIANCES)
       {
         this.loadNYearVariances();
@@ -572,6 +634,7 @@ export class GraphDeviationsComponent implements AfterViewInit
     if (this.noOfYears < 1) this.noOfYears = 1;
 	  
     if (this.dataType === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS) this.loadNYearMonthlyAverages();
+    if (this.dataType === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_DEVS) this.loadNYearMonthlyAverageDepartures();
     if (this.dataType === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS) this.loadNYearMonthlyAverageWinds();
     if (this.dataType === this.weatherDataService.PLOT_N_YEAR_VARIANCES) this.loadNYearVariances();
     if (this.dataType === this.weatherDataService.PLOT_N_YEAR_VARIANCES_WINDS) this.loadNYearVariancesWinds();
@@ -732,8 +795,11 @@ export class GraphDeviationsComponent implements AfterViewInit
           if (value === 0.8) {
             value = 0; // Replace 0.8 with 0
           }
-          return (this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES) ? `Anomaly Amplitude: ${params.datum[params.xKey]} °F<br>${seriesName}: ${value}` :
-                                    `Number of ${seriesName} <br>with duration ${params.datum[params.xKey]} hrs: ${value}`;
+          return (this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES ||
+                  this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_30_YR_SEASONS) ?
+               `Number of anomalies ${value} during <br>${seriesName} with departure: ${params.datum[params.xKey]} °F` :
+               //`Anomaly Amplitude: ${params.datum[params.xKey]} °F<br>${seriesName}: ${value}` :
+               `Number of ${seriesName} <br>with duration ${params.datum[params.xKey]} hrs: ${value}`;
         },
       },
     };

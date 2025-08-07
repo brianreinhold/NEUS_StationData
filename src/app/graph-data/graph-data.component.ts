@@ -53,7 +53,7 @@ export class GraphDataComponent implements AfterViewInit{
         const value: number = params.datum[params.yKey];
         const temp: string = 
           (value === 0 && this.dataType !== this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE) ? 
-              'Temperature: 32 °F' : `Temperature: ${value + this.offset} °F`;
+              'Temperature: 32 °F (0 °C)' : `Temperature: ${value + this.offset} °F (${((value + this.offset - 32)*5/9).toFixed(1)}) °C`;
         const dateValue: string = "Date: " + params.datum[params.xKey];
         return `<br>&nbsp;&nbsp;${dateValue}&nbsp;&nbsp;<br>&nbsp;&nbsp;${temp}&nbsp;&nbsp;<br>&nbsp;`;
       },
@@ -124,10 +124,9 @@ export class GraphDataComponent implements AfterViewInit{
         // Here we add to data struct a code for what season the hourly is in
         // This turned out to be convenient since we analyized the data by season 
         // so frequently. In addition we defined our own seasonal periods.
-        for (let i: number = 0; i < this.weatherDataService.hourlyData.length; i++)
-        {
-          this.weatherDataService.hourlyData[i].season = this.weatherDataService.getSeason(i);
-        }
+
+        this.weatherDataService.addSeasons();
+        this.weatherDataService.detrendRawData();
         this.displayData();
       } 
       else 
@@ -245,7 +244,7 @@ export class GraphDataComponent implements AfterViewInit{
             fontWeight: 'bold', // Optional for clarity
             formatter: (params: AgAxisLabelFormatterParams) => {
               const adjustedValue = params.value + this.offset; // Apply dynamic offset
-              return `${adjustedValue} °F`;
+              return `${adjustedValue} °F (${((adjustedValue - 32) * 5/9).toFixed(1)}) °C`;
             },
           },
           keys: ['temperature'], // Keys for the left axis
@@ -266,7 +265,7 @@ export class GraphDataComponent implements AfterViewInit{
           label: {
             fontSize: 12, // Adjust font size
             fontWeight: 'bold', // Optional for clarity
-            formatter: (params: AgAxisLabelFormatterParams) => `${params.value} mph`,
+            formatter: (params: AgAxisLabelFormatterParams) => `${params.value} mph (${(params.value/2.237).toFixed(1)} m/s)`,
           },
           title: {
             text: 'WindSpeed (mph)',

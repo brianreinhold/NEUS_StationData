@@ -167,6 +167,6 @@
   {
     /*background: linear-gradient(rgb(199, 229, 255), rgb(252, 252, 228));*/
     width: 100%;
-    height: 80vh;
+    height: calc(100vh - var(--header-height)); /* Dynamically fill remaining space */
     position: relative;
   }

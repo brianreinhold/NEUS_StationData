@@ -88,10 +88,8 @@ export class NgxGraphDataComponent
         // Here we add to data struct a code for what season the hourly is in
         // This turned out to be convenient since we analyized the data by season 
         // so frequently. In addition we defined our own seasonal periods.
-        for (let i: number = 0; i < this.weatherDataService.hourlyData.length; i++)
-        {
-          this.weatherDataService.hourlyData[i].season = this.weatherDataService.getSeason(i);
-        }
+        this.weatherDataService.addSeasons();
+        this.weatherDataService.detrendRawData();
         this.displayData();
       } 
       else 
@@ -206,9 +204,9 @@ export class NgxGraphDataComponent
         //case this.weatherDataService.RAW_DATA_WIND:
 
         case this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE_WIND:
-          return 'Wind Speed deviation';
+          return 'Departure from normal';
         case this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE:
-          return 'Temperature deviation';
+          return 'Departure from normal';
         case this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE:
           return 'Temperature';
         case this.weatherDataService.RAW_DATA:
