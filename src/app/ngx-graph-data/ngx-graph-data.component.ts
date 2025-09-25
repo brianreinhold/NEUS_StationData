@@ -29,6 +29,7 @@ export class NgxGraphDataComponent
   customColors: { name: string; value: string }[] = [];  // ngx-charts uses this to color the bars
   customWindColors: { name: string; value: string }[] = [];  // ngx-charts uses this to color the lines
   chartVisible = true;
+  value: string = "no";
 
   // yScaleMin: number = -50;
   // yScaleMax: number = 75;
@@ -89,12 +90,20 @@ export class NgxGraphDataComponent
         // This turned out to be convenient since we analyized the data by season 
         // so frequently. In addition we defined our own seasonal periods.
         this.weatherDataService.addSeasons();
-        this.weatherDataService.detrendRawData();
+        console.log("Detrend selection: " + this.value);
+        if (this.value === "yes")
+        {
+          this.weatherDataService.detrendRawData();
+        }
         this.displayData();
       } 
-      else 
+      else if (file.name.includes('.csv') )
       {
-        alert('Please select the correct file.');
+        await this.weatherDataService.loadCSVFileFromUserSelection(file);
+      }
+      else
+      {
+        alert('Please select the correct file in csv format.');
       }
     } 
     else 
@@ -122,7 +131,7 @@ export class NgxGraphDataComponent
     //await this.weatherDataService.loadCSVFile("assets/MWOBS Hourly temp_wind_PW 1935_2025.csv");
     console.log("Now graph the data");
     // Make a copy of the data since we are going to subtract an offset from it so that 32 becomes 0 and positive
-    // values will be read and neagive blue.
+    // values will be red and negative blue.
     this.weatherDataService.weatherData = this.weatherDataService.hourlyData.slice(this.startIndex, this.endIndex).
                     map((entry) => ({ ...entry })); // Create a shallow copy of each object
     for (let i: number = 0; i < this.weatherDataService.weatherData.length; i++)
@@ -227,8 +236,8 @@ export class NgxGraphDataComponent
           this.dataType === this.weatherDataService.RAW_DATA_WIND ||
           this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE_WIND )
       {
-        let kph: string = (value * 1.6).toFixed(0);
-        return `${value}mph (${kph}kph)`;
+        let mpersec: string = (value * 0.44704).toFixed(0);
+        return `${value}mph (${mpersec}m/s)`;
       }
       let centigrade: string = ((value) * 5 / 9).toFixed(1);
       return `${value + 32}°F  (${centigrade}°C)`;

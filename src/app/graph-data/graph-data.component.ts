@@ -129,9 +129,13 @@ export class GraphDataComponent implements AfterViewInit{
         this.weatherDataService.detrendRawData();
         this.displayData();
       } 
-      else 
+      else if (file.name.includes('.csv') )
       {
-        alert('Please select the correct file.');
+        await this.weatherDataService.loadCSVFileFromUserSelection(file);
+      }
+      else
+      {
+        alert('Please select the correct file in csv format.');
       }
     } 
     else 

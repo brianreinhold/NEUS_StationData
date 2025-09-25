@@ -329,8 +329,8 @@ export class NgxGraphDeviationsComponent {
       }
       else
       {
-        let kph: string = (value * 1.6).toFixed(0);
-        return `${value}mph (${kph}kph)`;
+        let mpersec: string = (value * 0.44704).toFixed(0);
+        return `${value}mph (${mpersec}m/s)`;
       }
     };
 

@@ -56,6 +56,17 @@ export interface HourlyData
   season: number;
 }
 
+export interface DailyData
+{
+  date: string;
+  maxTemp: number;
+  minTemp: number;
+  precip: number;
+  snowfall: number;
+  snowDepth: number;
+  season: number;
+}
+
 export interface Point
 {
   x: number; // whatever is being plotted on x
@@ -326,8 +337,11 @@ export class WeatherDataService {
     'Ann Fit'
   ]
 
+  rawDailyData: DailyData[] = [];
+  dailyData: DailyData[] = [];
+
   rawHourlyData: HourlyData[] = [];  // raw data untrended imported from the cvs file
-  hourlyData: HourlyData[] = [];  // This is the raw data with some deterending option applied. There may be no deterending.
+  hourlyData: HourlyData[] = [];  // This is the raw data with a deterending option applied. There may be no deterending.
   hourlyAnomalies: HourlyData[] = []; // This is the raw data with the 90-year seasonal cycle removed
 
   weatherData: HourlyData[] = []; // This array is only used when generating a plot
@@ -459,27 +473,53 @@ export class WeatherDataService {
   
       const csvData = await this.readFileAsText(file); // Wait for the file to be read
       const rows = csvData.split('\n');
+
+      if (file.name === 'MWOBS Hourly temp_wind_PW 1935_2025.csv')
+      {        
+        rows.forEach((row, index) => 
+        {
+          if (index > 0 && row.length > 0) 
+          { // index > 0 to skip header row; row.length > 0 to ignore empty rows
+            const columns: string[] = row.split(',');
+            const data: HourlyData = 
+            {
+              date: columns[0],
+              temperature: Number(columns[1]) !== undefined ? Number(columns[1]) : NaN,
+              windDirection: this.getWindDirection(columns[2]),
+              windSpeed: (columns[3] !== 'NULL' || columns[3] !== undefined) ? Number(columns[3]) : (columns[3] === 'NULL') ? 0 : NaN,
+              weather: this.getWeatherTypes(columns[4]),
+              season : 0
+            };
+            this.rawHourlyData.push(data);
+            this.hourlyData.push(data);     // Load ahead of time if we apply no detrending
+          }
+        });
+        console.log(`Weather Data Loaded. ${this.rawHourlyData.length} hourlies loaded.`);
         
-      rows.forEach((row, index) => 
+      }
+      else
       {
-        if (index > 0 && row.length > 0) 
-        { // index > 0 to skip header row; row.length > 0 to ignore empty rows
-          const columns = row.split(',');
-          const data: HourlyData = 
-          {
-            date: columns[0],
-            temperature: Number(columns[1]) !== undefined ? Number(columns[1]) : NaN,
-            windDirection: this.getWindDirection(columns[2]),
-            windSpeed: (columns[3] !== 'NULL' || columns[3] !== undefined) ? Number(columns[3]) : (columns[3] === 'NULL') ? 0 : NaN,
-            weather: this.getWeatherTypes(columns[4]),
-            season : 0
-          };
-          this.rawHourlyData.push(data);
-          this.hourlyData.push(data);     // Load ahead of time if we apply no detrending
-        }
-      });
-  
-      console.log(`Weather Data Loaded. ${this.rawHourlyData.length} hourlies loaded.`);
+        rows.forEach((row, index) => 
+        {
+          if (index > 0 && row.length > 0) 
+          { // index > 0 to skip header row; row.length > 0 to ignore empty rows
+            const columns: string[] = row.split(',');
+            const data: DailyData = 
+            {
+              date: columns[0],
+              maxTemp: Number(columns[1]) !== undefined ? Number(columns[1]) : NaN,
+              minTemp: Number(columns[2]) !== undefined ? Number(columns[2]) : NaN,
+              precip: columns[3].includes('M') || columns[3].includes('T') ? 0 : Number(columns[3]) !== undefined ? Number(columns[3]) : NaN,
+              snowfall: columns[4].includes('M') || columns[3].includes('T') ? 0 : Number(columns[4]) !== undefined ? Number(columns[4]) : NaN,
+              snowDepth: columns[5].includes('M') || columns[3].includes('T') ? 0 : Number(columns[5]) !== undefined ? Number(columns[5]) : NaN,
+              season: 0
+            };
+            this.rawDailyData.push(data);
+            this.dailyData.push(data);     // Load ahead of time if we apply no detrending
+          }
+        });
+        console.log(`Weather Data Loaded. ${this.rawDailyData.length} days loaded.`);
+      }
 
   
       reader.onerror = (error) => 
@@ -1604,13 +1644,17 @@ export class WeatherDataService {
     {
       average[i] = average[i] / sampleCount[i];
       averageWind[i] = averageWind[i] / sampleCountWind[i];
-      console.log("Average for period: " + startDate + " to " + endDate + " and season " + this.LABELS[this.WIN + i] + ": " + average[i]);
+      if(average[i] > .2 || average[i] < -.2)
+      {
+        console.log("Average for period: " + startDate + " to " + endDate + " and season " + this.LABELS[this.WIN + i] + ": " + average[i]);
+      }
     }
     for (let i: number = 0; i < 5; i++)
     {
+      //average[i] = 0.;  Keep average for non-90 year periods.
       this.variance[i] = Math.sqrt((this.variance[i] - this.average[i] * this.average[i])/ sampleCount[i]);
       this.varianceWind[i] = Math.sqrt((this.varianceWind[i] - averageWind[i] * averageWind[i])/ sampleCountWind[i]);
-      console.log("Variance for period: " + startDate + " to " + endDate + " and season " + this.LABELS[this.WIN + i] + ": " + this.variance[i]);
+      //console.log("Variance for period: " + startDate + " to " + endDate + " and season " + this.LABELS[this.WIN + i] + ": " + this.variance[i]);
     }
   }
 
@@ -1948,8 +1992,8 @@ export class WeatherDataService {
           t++;
           year++;
         }
-        console.log("year: " + (year - 1) + " season: " + season + " trend: " + trend);
-        console.log("Coefficients a: " + coeffs[this.WIN + season].a + " b: " + coeffs[this.WIN + season].b + " c: " + coeffs[this.WIN + season].c + " d: " + coeffs[this.WIN + season].d);
+        //console.log("year: " + (year - 1) + " season: " + season + " trend: " + trend);
+        //console.log("Coefficients a: " + coeffs[this.WIN + season].a + " b: " + coeffs[this.WIN + season].b + " c: " + coeffs[this.WIN + season].c + " d: " + coeffs[this.WIN + season].d);
       }
       this.hourlyData[i].temperature = this.hourlyData[i].temperature - trend;
       i++;

@@ -5,6 +5,13 @@
       <button class="custom-button" (click)="triggerFileInput()">Load File</button>
       <span class="file-name">No file chosen</span>
       <input id="fileInput" type="file" (change)="onFileSelected($event)" class="hidden-input" />
+      <form>
+        <p>Detrend Data?</p>
+        <input type="radio" id="yes" name="detrend" value="yes" [(ngModel)] = "value">
+        <label for="yes">De-trend Data</label><br>
+        <input type="radio" id="no" name="detrend" value="no" checked [(ngModel)] = "value">
+        <label for="no">Use raw data</label><br>
+      </form>
     </div>
   }
 
