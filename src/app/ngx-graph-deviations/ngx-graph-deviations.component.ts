@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component, DOCUMENT, HostListener, Inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { HourlyData, MonthlyAverage, MonthlySeries, Point, WeatherDataService } from '../services/weather-data.service';
+import { FieldData, MonthlyAverage, MonthlySeries, MSMTS_PER_DAY, Point, WeatherDataService } from '../services/weather-data.service';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { NgxChartsModule } from '@swimlane/ngx-charts';
@@ -24,7 +24,7 @@ interface NgxSeries {
 })
 export class NgxGraphDeviationsComponent {
 
-  period: number = 365 * 24 * 10 + 2 * 24; // 10 365-day years + 2 extra days for two leap years. There COULD be three if the start year is a leap year.
+  period: number = 365 * MSMTS_PER_DAY * 10 + 2 * MSMTS_PER_DAY; // 10 365-day years + 2 extra days for two leap years. There COULD be three if the start year is a leap year.
   lowerCount: number = -70;
   upperCount: number = 70;
   startIndex: number = 0;
@@ -69,15 +69,15 @@ export class NgxGraphDeviationsComponent {
       { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS, label: 'N-year running mean temperature over time' },
       { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_DEVS, label: 'N-year running mean temperature departure over time' },
       { value: this.weatherDataService.PLOT_N_YEAR_VARIANCES, label: 'N-year running mean temperature variances over time' },
-      { value: this.weatherDataService.PLOT_MONTHLY_MEAN_WINDS, label: 'Mean wind over time' },
-      { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS, label: 'N-year running mean wind over time' },
-      { value: this.weatherDataService.PLOT_N_YEAR_VARIANCES_WINDS, label: 'N-year running mean wind variances over time' },
+      //{ value: this.weatherDataService.PLOT_MONTHLY_MEAN_WINDS, label: 'Mean wind over time' },
+      //{ value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS, label: 'N-year running mean wind over time' },
+      //{ value: this.weatherDataService.PLOT_N_YEAR_VARIANCES_WINDS, label: 'N-year running mean wind variances over time' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_90YR, label: '90-year Anomaly Duration Distributions' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_30YR, label: '30-year Anomaly Duration Distributions' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_SEASON_90YR, label: '90-year Anomaly Duration Distributions by season' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_SEASON_30YR, label: '30-year Anomaly Duration Distributions by season' },
       { value: this.weatherDataService.PLOT_SEASONAL_CYCLES, label: 'Seasonal temperature cycles' },
-      { value: this.weatherDataService.PLOT_SEASONAL_CYCLES_WIND, label: 'Seasonal wind speed cycles' },
+      //{ value: this.weatherDataService.PLOT_SEASONAL_CYCLES_WIND, label: 'Seasonal wind speed cycles' },
       { value: this.weatherDataService.RAW_DATA, label: 'Data plots' },
     ];
   }
@@ -253,6 +253,22 @@ export class NgxGraphDeviationsComponent {
       let ngxSeries: NgxSeries = {name: ngxSeriesArray[i].name, series: []};
       ngxSeries.series = ngxSeriesArray[i].series.slice();
       copy.push(ngxSeries);
+    }
+    // Wathc for NaNs
+    let lastValue: number = 0;
+    for (let i: number = 0; i < copy.length; i++)
+    {
+      for (let j: number = 0; j < copy[i].series.length; j++ )
+      {
+        if (Number.isNaN(copy[i].series[j].value))
+        {
+          copy[i].series[j].value = lastValue;
+        }
+        else
+        {
+          lastValue = copy[i].series[j].value
+        }
+      }
     }
     return copy;
   }
@@ -451,7 +467,7 @@ export class NgxGraphDeviationsComponent {
 
       const series: NgxPoint[] = averages.map((avg: MonthlyAverage): NgxPoint => ({
         name: avg.year, // or new Date(avg.year) if using time scale
-        value: isTemperature ? avg.temperature : avg.windSpeed
+        value: isTemperature ? avg.aveValue : 0
       }));
 
       lineData.push({
@@ -514,13 +530,11 @@ export class NgxGraphDeviationsComponent {
       let wind: number = 0;
       for (let i: number = 0; i < this.weatherDataService.monthlyRunningMeanSeries[month].averages.length; i++)
       {
-          temp = temp + this.weatherDataService.monthlyRunningMeanSeries[month].averages[i].temperature;
-          wind = wind + this.weatherDataService.monthlyRunningMeanSeries[month].averages[i].windSpeed;
+          temp = temp + this.weatherDataService.monthlyRunningMeanSeries[month].averages[i].aveValue;
       }
       let ave: MonthlyAverage = 
         {
-          temperature: temp / this.weatherDataService.monthlyRunningMeanSeries[month].averages.length,
-          windSpeed: wind / this.weatherDataService.monthlyRunningMeanSeries[month].averages.length,
+          aveValue: temp / this.weatherDataService.monthlyRunningMeanSeries[month].averages.length,
           year: month.toString()
         }
       this.weatherDataService.averageOfAverages.averages.push(ave);
@@ -531,19 +545,17 @@ export class NgxGraphDeviationsComponent {
     for (let i: number = this.weatherDataService.JAN; i <= this.weatherDataService.ANN; i++)
     {
       console.log("Average for period " + this.weatherDataService.monthlyRunningMeanSeries[i].month + " is " +
-                  this.weatherDataService.averageOfAverages.averages[i].temperature);
+                  this.weatherDataService.averageOfAverages.averages[i].aveValue);
       let tempSum: number = 0
       let devs: MonthlyAverage[] = [];
       for (let j: number = 0; j < this.weatherDataService.monthlyRunningMeanSeries[i].averages.length; j++)
       {
         let dev: MonthlyAverage = {
-          temperature: this.weatherDataService.monthlyRunningMeanSeries[i].averages[j].temperature -
-                      this.weatherDataService.averageOfAverages.averages[i].temperature,
-          windSpeed: this.weatherDataService.monthlyRunningMeanSeries[i].averages[j].windSpeed -
-                      this.weatherDataService.averageOfAverages.averages[i].windSpeed,
+          aveValue: this.weatherDataService.monthlyRunningMeanSeries[i].averages[j].aveValue -
+                      this.weatherDataService.averageOfAverages.averages[i].aveValue,
           year: this.weatherDataService.monthlyRunningMeanSeries[i].averages[j].year
         }
-        tempSum = tempSum + dev.temperature;
+        tempSum = tempSum + dev.aveValue;
         devs.push(dev);
       }
       let monthlyAveDev: MonthlySeries = {
@@ -589,10 +601,10 @@ export class NgxGraphDeviationsComponent {
     let seasonalCycles: MonthlySeries[] = [];
     for (let i: number = 0; i < 3; i++)
     {
-      seasonalCycles.push(this.loadSeasonalCycle(this.weatherDataService.seasonalData30[i]));
+      seasonalCycles.push(this.loadSeasonalCycle(this.weatherDataService.seasonalTemp30[i]));
     }
     this.weatherDataService.compute90YearSeasonalCycle();
-    seasonalCycles.push(this.loadSeasonalCycle(this.weatherDataService.seasonalData90));
+    seasonalCycles.push(this.loadSeasonalCycle(this.weatherDataService.seasonalTemp90));
 
     if (this.dataType === this.weatherDataService.PLOT_SEASONAL_CYCLES)
     {
@@ -610,14 +622,13 @@ export class NgxGraphDeviationsComponent {
     }
   }
 
-  loadSeasonalCycle(seasonalData: HourlyData[]): MonthlySeries
+  loadSeasonalCycle(seasonalData: FieldData[]): MonthlySeries
   {
     let averages: MonthlyAverage[] = new Array(365);
     for ( let j: number = 0; j < 365; j++)
     {
       let average: MonthlyAverage = {
-        temperature: seasonalData[j].temperature,
-        windSpeed: seasonalData[j].windSpeed,
+        aveValue: seasonalData[j].value,
         year: this.weatherDataService.getDate(j + 1)
       }
       averages[j] = average;

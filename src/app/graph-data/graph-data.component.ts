@@ -2,7 +2,7 @@ import { Component, Inject, HostListener, AfterViewInit, ChangeDetectorRef, DOCU
 import { AgChartsModule } from 'ag-charts-angular';
 import { AgAxisLabelFormatterParams, AgBarSeriesOptions, AgBarSeriesTooltipRendererParams, AgCartesianChartOptions, 
           AgLineSeriesOptions, AgTooltipRendererResult} from 'ag-charts-community';
-import { HourlyData, WeatherDataService, daysToStartOfMonth } from '../services/weather-data.service';
+import { FieldData, MSMTS_PER_DAY, WeatherDataService, daysToStartOfMonth } from '../services/weather-data.service';
 
 
 import { FormsModule } from '@angular/forms';
@@ -22,14 +22,15 @@ export class GraphDataComponent implements AfterViewInit{
 
   // Assume these are provided by the user dynamically
   startIndex: number = 0; // Default starting index
-  endIndex: number = 2190;  // Default ending index
-  hrs: number = 2190;  // 1/4 of 365 day year
+  endIndex: number = 730;  // Default ending index
+  hrs: number = 730;  // 1/4 of 365 day year
   offset: number = 32; // Set the blue color for temps under 32 instead of 0 in raw data plots
   
   // Has to appear before the getItemColor in the series definition
   getItemColor = (dataItem: any) => 
+    
     {
-      if (dataItem.datum.temperature > 0) 
+      if (dataItem.datum.value > 0) 
       {
         return { fill: 'rgb(255, 50, 0)' };  // color of temps above 32 F for raw data. Above 0 for anomaly data
       } 
@@ -43,7 +44,7 @@ export class GraphDataComponent implements AfterViewInit{
   {
     type: 'bar', 
     xKey: 'date', 
-    yKey: 'temperature',
+    yKey: 'value',
     yName: "Temperature",
     xName: "Date",
     itemStyler: this.getItemColor,
@@ -60,14 +61,14 @@ export class GraphDataComponent implements AfterViewInit{
     },
   };
 
-  windSeries: AgLineSeriesOptions =     // Line series for wind data plotted on the same chart as temperature bars
-  {
-    type: 'line', 
-    xKey: 'date', 
-    yKey: 'windSpeed',
-    yName: "Wind Speed",
-    stroke: 'rgb(0, 100, 0)',
-  };
+  // windSeries: AgLineSeriesOptions =     // Line series for wind data plotted on the same chart as temperature bars
+  // {
+  //   type: 'line', 
+  //   xKey: 'date', 
+  //   yKey: 'windSpeed',
+  //   yName: "Wind Speed",
+  //   stroke: 'rgb(0, 100, 0)',
+  // };
 
   // Dropdown selection for data types
   options: { value: string; label: string }[] = [];
@@ -91,13 +92,13 @@ export class GraphDataComponent implements AfterViewInit{
     ];
   }
 
-  // On first opening app this will be hit and the data not loaded so the hourlyData.length will be 0
-  // When we return to the 'bar' charts sets from the line series set hourlyData.length will not be zero
+  // On first opening app this will be hit and the data not loaded so the tempField.length will be 0
+  // When we return to the 'bar' charts sets from the line series set tempField.length will not be zero
   // since the data from the file has been loaded.
-  // When the hourlyData.length is zero the html will only display the option to load the file.
+  // When the tempField.length is zero the html will only display the option to load the file.
   ngAfterViewInit(): void 
   { 
-    if (this.weatherDataService.hourlyData.length > 0) this.displayData();
+    if (this.weatherDataService.tempField.length > 0) this.displayData();
   }
 
   // Called when the user clicks on option to load data file
@@ -117,10 +118,10 @@ export class GraphDataComponent implements AfterViewInit{
     if (input.files?.length) 
     {
       const file = input.files[0];
-      if (file.name === 'MWOBS Hourly temp_wind_PW 1935_2025.csv') 
+      if (file.name.includes('.csv') )
       {
         await this.weatherDataService.loadCSVFileFromUserSelection(file);
-        console.log('Weather data loaded into hourlyData');
+        console.log('Weather data loaded into tempField');
         // Here we add to data struct a code for what season the hourly is in
         // This turned out to be convenient since we analyized the data by season 
         // so frequently. In addition we defined our own seasonal periods.
@@ -128,10 +129,6 @@ export class GraphDataComponent implements AfterViewInit{
         this.weatherDataService.addSeasons();
         this.weatherDataService.detrendRawData();
         this.displayData();
-      } 
-      else if (file.name.includes('.csv') )
-      {
-        await this.weatherDataService.loadCSVFileFromUserSelection(file);
       }
       else
       {
@@ -177,22 +174,22 @@ export class GraphDataComponent implements AfterViewInit{
     console.log("Now graph the data");
     // Make a copy of the data since we are going to subtract an offset from it so that 32 becomes 0 and positive
     // values will be read and neagive blue.
-    this.weatherDataService.weatherData = this.weatherDataService.hourlyData.slice(this.startIndex, this.endIndex).
+    this.weatherDataService.weatherField = this.weatherDataService.tempField.slice(this.startIndex, this.endIndex).
                     map((entry) => ({ ...entry })); // Create a shallow copy of each object
-    for (let i: number = 0; i < this.weatherDataService.weatherData.length; i++)
+    for (let i: number = 0; i < this.weatherDataService.weatherField.length; i++)
     {
-      this.weatherDataService.weatherData[i].temperature = this.weatherDataService.weatherData[i].temperature - this.offset;
+      this.weatherDataService.weatherField[i].value = this.weatherDataService.weatherField[i].value - this.offset;
     }
 
-    console.log("Size of weatherData: " + this.weatherDataService.weatherData.length);
+    console.log("Size of weatherData: " + this.weatherDataService.weatherField.length);
     setTimeout(() => 
       {
-        this.generateChart(this.weatherDataService.weatherData);
+        this.generateChart(this.weatherDataService.weatherField);
         this.cdr.detectChanges();
     }, 0); // Minimum delay ensures DOM updates
   }
 
-  generateChart(newData: HourlyData[]): void 
+  generateChart(newData: FieldData[]): void 
   {
     console.log("startIndex: " + this.startIndex + " endIndex: " + this.endIndex);
     const chartContainer = this.document.getElementById('chartContainer');
@@ -213,7 +210,8 @@ export class GraphDataComponent implements AfterViewInit{
         fill: 'transparent'
       },
       data: newData, // Use the new dataset dynamically
-      series: [this.barSeries, this.windSeries],
+      //series: [this.barSeries, this.windSeries],
+      series: [this.barSeries],
       axes: [
         {
           type: 'category',
@@ -251,7 +249,7 @@ export class GraphDataComponent implements AfterViewInit{
               return `${adjustedValue} °F (${((adjustedValue - 32) * 5/9).toFixed(1)}) °C`;
             },
           },
-          keys: ['temperature'], // Keys for the left axis
+          keys: ['value'], // Keys for the left axis
           title: {
             text: 'Temperature (°F)',
             fontSize: 14,
@@ -263,26 +261,26 @@ export class GraphDataComponent implements AfterViewInit{
             stroke: '#a0a0a0',
           },
         },
-        {
-          type: 'number',
-          position: 'right',
-          label: {
-            fontSize: 12, // Adjust font size
-            fontWeight: 'bold', // Optional for clarity
-            formatter: (params: AgAxisLabelFormatterParams) => `${params.value} mph (${(params.value/2.237).toFixed(1)} m/s)`,
-          },
-          title: {
-            text: 'WindSpeed (mph)',
-            fontSize: 14,
-            fontWeight: 'bold',
-          },
-          line:
-          {
-            enabled: true,
-            stroke: '#a0a0a0',
-          },
-          keys: ['windSpeed'], // Keys for the right axis
-        },
+        // {
+        //   type: 'number',
+        //   position: 'right',
+        //   label: {
+        //     fontSize: 12, // Adjust font size
+        //     fontWeight: 'bold', // Optional for clarity
+        //     formatter: (params: AgAxisLabelFormatterParams) => `${params.value} mph (${(params.value/2.237).toFixed(1)} m/s)`,
+        //   },
+        //   title: {
+        //     text: 'WindSpeed (mph)',
+        //     fontSize: 14,
+        //     fontWeight: 'bold',
+        //   },
+        //   line:
+        //   {
+        //     enabled: true,
+        //     stroke: '#a0a0a0',
+        //   },
+        //   keys: ['windSpeed'], // Keys for the right axis
+        // },
       ],
       width: chartContainer.offsetWidth,
       height: chartContainer.offsetHeight,
@@ -303,7 +301,7 @@ export class GraphDataComponent implements AfterViewInit{
     }
     else if (move === 'dayleft')
     {
-      this.startIndex = this.startIndex - 24;
+      this.startIndex = this.startIndex - MSMTS_PER_DAY;
     }
     else if (move === 'hrleft')
     {
@@ -315,22 +313,22 @@ export class GraphDataComponent implements AfterViewInit{
     }
     else if (move === 'dayright')
     {
-      this.startIndex = this.startIndex + 24;
+      this.startIndex = this.startIndex + MSMTS_PER_DAY;
     }
     else if (move === 'hrright')
     {
       this.startIndex = this.startIndex + 1;
     }
     if (this.startIndex < 0) this.startIndex = 0;
-    if (this.startIndex >= this.weatherDataService.hourlyData.length) this.startIndex = this.weatherDataService.hourlyData.length - 1;
+    if (this.startIndex >= this.weatherDataService.tempField.length) this.startIndex = this.weatherDataService.tempField.length - 1;
     this.endIndex = this.startIndex + this.hrs;
-    if (this.endIndex >= this.weatherDataService.hourlyData.length)
+    if (this.endIndex >= this.weatherDataService.tempField.length)
     {
-      this.endIndex = this.weatherDataService.hourlyData.length - 1;
+      this.endIndex = this.weatherDataService.tempField.length - 1;
     }
     if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE)
     {
-      if (this.endIndex > this.weatherDataService.seasonalData90.length) this.endIndex = this.weatherDataService.seasonalData90.length - 1
+      if (this.endIndex > this.weatherDataService.seasonalTemp90.length) this.endIndex = this.weatherDataService.seasonalTemp90.length - 1
     }
     this.updateRange(this.startIndex, this.endIndex);
   }
@@ -367,18 +365,18 @@ export class GraphDataComponent implements AfterViewInit{
       if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE)
       {
         this.weatherDataService.compute90YearSeasonalCycle();
-        if (this.startIndex >= this.weatherDataService.seasonalData90.length)
+        if (this.startIndex >= this.weatherDataService.seasonalTemp90.length)
         {
-          if (this.hrs > this.weatherDataService.seasonalData90.length)
+          if (this.hrs > this.weatherDataService.seasonalTemp90.length)
           {
-            this.hrs = this.weatherDataService.seasonalData90.length;
+            this.hrs = this.weatherDataService.seasonalTemp90.length;
           }
           this.startIndex = 0;
           this.endIndex = this.startIndex + this.hrs;
         }
-        if (this.endIndex >= this.weatherDataService.seasonalData90.length)
+        if (this.endIndex >= this.weatherDataService.seasonalTemp90.length)
         {
-          this.endIndex = this.weatherDataService.seasonalData90.length - 1;
+          this.endIndex = this.weatherDataService.seasonalTemp90.length - 1;
         }
       }
       this.updateRange(this.startIndex, this.endIndex)
@@ -391,8 +389,8 @@ export class GraphDataComponent implements AfterViewInit{
     const newValue = (event.target as HTMLInputElement).value; // Cast target to HTMLInputElement
     this.startIndex = Number(newValue);     // +newValue; a java script way to Convert value to a number
     this.endIndex = this.startIndex + this.hrs;
-    let length: number = this.dataType !== this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE ? this.weatherDataService.hourlyData.length : 
-                                                                         this.weatherDataService.seasonalData90.length
+    let length: number = this.dataType !== this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE ? this.weatherDataService.tempField.length : 
+                                                                         this.weatherDataService.seasonalTemp90.length
     if (this.endIndex >= length)
     {
       this.endIndex = length - 1;
@@ -424,14 +422,14 @@ export class GraphDataComponent implements AfterViewInit{
     this.endIndex = newEndIndex;
     if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE)
     {
-      this.weatherDataService.seasonalData90Offset = this.weatherDataService.seasonalData90.slice(this.startIndex, this.endIndex).
+      this.weatherDataService.seasonalTemp90Offset = this.weatherDataService.seasonalTemp90.slice(this.startIndex, this.endIndex).
                 map((entry) => ({ ...entry }));
-      for (let i: number = 0; i < this.weatherDataService.seasonalData90Offset.length; i++)
+      for (let i: number = 0; i < this.weatherDataService.seasonalTemp90Offset.length; i++)
       {
-        this.weatherDataService.seasonalData90Offset[i].temperature = this.weatherDataService.seasonalData90Offset[i].temperature - this.offset;
-        this.weatherDataService.seasonalData90Offset[i].date = this.weatherDataService.getDate(i + 1);
+        this.weatherDataService.seasonalTemp90Offset[i].value = this.weatherDataService.seasonalTemp90Offset[i].value - this.offset;
+        this.weatherDataService.seasonalTemp90Offset[i].date = this.weatherDataService.getDate(i + 1);
       }
-      this.generateChart(this.weatherDataService.seasonalData90Offset);
+      this.generateChart(this.weatherDataService.seasonalTemp90Offset);
       this.cdr.detectChanges();
       return;
     }
@@ -449,7 +447,7 @@ export class GraphDataComponent implements AfterViewInit{
 // Effectively, you're updating only the data property of this.chartOptions while keeping all other properties 
 // (like series, axes, etc.) unchanged.
 
-    this.generateChart(this.weatherDataService.weatherData);
+    this.generateChart(this.weatherDataService.weatherField);
     this.cdr.detectChanges();
   }
 
@@ -460,13 +458,13 @@ export class GraphDataComponent implements AfterViewInit{
   getData(): void
   {
     console.log("Data type being displayed: " + this.dataType);
-    this.weatherDataService.weatherData = this.weatherDataService.hourlyData.slice(this.startIndex, this.endIndex).
+    this.weatherDataService.weatherField = this.weatherDataService.tempField.slice(this.startIndex, this.endIndex).
         map((entry) => ({ ...entry })); // Create a shallow copy of each object so the original is not modified
     if (this.dataType === this.weatherDataService.RAW_DATA)
     {
-      for (let i: number = 0; i < this.weatherDataService.weatherData.length; i++)
+      for (let i: number = 0; i < this.weatherDataService.weatherField.length; i++)
       {
-        this.weatherDataService.weatherData[i].temperature = this.weatherDataService.weatherData[i].temperature - this.offset;
+        this.weatherDataService.weatherField[i].value = this.weatherDataService.weatherField[i].value - this.offset;
       }
       return;
     }
@@ -477,8 +475,7 @@ export class GraphDataComponent implements AfterViewInit{
       let length: number = this.endIndex - this.startIndex;
       for (let i: number = 0; i < length; i++)
       {
-        this.weatherDataService.weatherData[i].temperature = this.weatherDataService.hourlyAnomalies[this.startIndex + i].temperature;
-        this.weatherDataService.weatherData[i].windSpeed = this.weatherDataService.hourlyAnomalies[this.startIndex + i].windSpeed;
+        this.weatherDataService.weatherField[i].value = this.weatherDataService.tempAnomalies[this.startIndex + i].value;
       }
     }
   }
@@ -509,15 +506,15 @@ export class GraphDataComponent implements AfterViewInit{
     if (index >= max) index = max - 1;
     if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE) 
     {
-      return this.weatherDataService.seasonalData90[index].date;
+      return this.weatherDataService.seasonalTemp90[index].date;
     }
-    return this.weatherDataService.hourlyData[index].date;
+    return this.weatherDataService.tempField[index].date;
   }
 
   getMaxDataPoints(): number
   {
-    if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE) return this.weatherDataService.seasonalData90.length;
-    return this.weatherDataService.hourlyData.length;
+    if (this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE) return this.weatherDataService.seasonalTemp90.length;
+    return this.weatherDataService.tempField.length;
   }
 
   @HostListener('window:resize', ['$event'])

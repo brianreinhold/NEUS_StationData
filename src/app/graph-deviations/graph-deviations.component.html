@@ -2,7 +2,7 @@
 
   <h2 class="header-two" >{{getHeader()}}</h2>
   <div class="header-container">
-    @if (weatherDataService.hourlyData.length > 0) {
+    @if (weatherDataService.tempField.length > 0) {
       <span>
         <select class="custom-button" (change)="onDropdownChange($event)" [(ngModel)]="dataType">
           @for (option of options; track option) {

@@ -1,5 +1,5 @@
 import { AfterViewInit, ChangeDetectorRef, Component, HostListener, Inject, DOCUMENT } from '@angular/core';
-import { CubicCoefficients, HourlyData, MonthlyAverage, MonthlySeries, Point, QuadraticCoefficients, WeatherDataService } from '../services/weather-data.service';
+import { CubicCoefficients, FieldData, MonthlyAverage, MonthlySeries, MSMTS_PER_DAY, Point, QuadraticCoefficients, WeatherDataService } from '../services/weather-data.service';
 import { Router } from '@angular/router';
 import { AgChartsModule } from 'ag-charts-angular';
 import { AgCartesianChartOptions, 
@@ -18,7 +18,7 @@ export class GraphDeviationsComponent implements AfterViewInit
 {
   public chartOptions = {} as AgCartesianChartOptions;
 
-  period: number = 365 * 24 * 10 + 2 * 24; // 10 365-day years + 2 extra days for two leap years. There COULD be three if the start year is a leap year.
+  period: number = 365 * MSMTS_PER_DAY * 10 + 2 * MSMTS_PER_DAY; // 10 365-day years + 2 extra days for two leap years. There COULD be three if the start year is a leap year.
   lowerCount: number = -70;
   upperCount: number = 70;
   startIndex: number = 0;
@@ -47,15 +47,15 @@ export class GraphDeviationsComponent implements AfterViewInit
       { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS, label: 'N-year running mean temperature over time' },
       { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_DEVS, label: 'N-year running mean temperature over time minus 90-yr average' },
       { value: this.weatherDataService.PLOT_N_YEAR_VARIANCES, label: 'N-year running mean temperature variances over time' },
-      { value: this.weatherDataService.PLOT_MONTHLY_MEAN_WINDS, label: 'Mean wind over time' },
-      { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS, label: 'N-year running mean wind over time' },
-      { value: this.weatherDataService.PLOT_N_YEAR_VARIANCES_WINDS, label: 'N-year running mean wind variances over time' },
+      //{ value: this.weatherDataService.PLOT_MONTHLY_MEAN_WINDS, label: 'Mean wind over time' },
+      //{ value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS, label: 'N-year running mean wind over time' },
+      //{ value: this.weatherDataService.PLOT_N_YEAR_VARIANCES_WINDS, label: 'N-year running mean wind variances over time' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_90YR, label: '90-year Anomaly Duration Distributions' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_30YR, label: '30-year Anomaly Duration Distributions' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_SEASON_90YR, label: '90-year Anomaly Duration Distributions by season' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_SEASON_30YR, label: '30-year Anomaly Duration Distributions by season' },
       { value: this.weatherDataService.PLOT_SEASONAL_CYCLES, label: 'Seasonal temperature cycles' },
-      { value: this.weatherDataService.PLOT_SEASONAL_CYCLES_WIND, label: 'Seasonal wind speed cycles' },
+      //{ value: this.weatherDataService.PLOT_SEASONAL_CYCLES_WIND, label: 'Seasonal wind speed cycles' },
       { value: this.weatherDataService.RAW_DATA, label: 'Data plots' },
     ];
   }
@@ -209,13 +209,11 @@ export class GraphDeviationsComponent implements AfterViewInit
       let wind: number = 0;
       for (let i: number = 0; i < this.weatherDataService.monthlyRunningMeanSeries[month].averages.length; i++)
       {
-          temp = temp + this.weatherDataService.monthlyRunningMeanSeries[month].averages[i].temperature;
-          wind = wind + this.weatherDataService.monthlyRunningMeanSeries[month].averages[i].windSpeed;
+          temp = temp + this.weatherDataService.monthlyRunningMeanSeries[month].averages[i].aveValue;
       }
       let ave: MonthlyAverage = 
         {
-          temperature: temp / this.weatherDataService.monthlyRunningMeanSeries[month].averages.length,
-          windSpeed: wind / this.weatherDataService.monthlyRunningMeanSeries[month].averages.length,
+          aveValue: temp / this.weatherDataService.monthlyRunningMeanSeries[month].averages.length,
           year: month.toString()
         }
       this.weatherDataService.averageOfAverages.averages.push(ave);
@@ -226,18 +224,16 @@ export class GraphDeviationsComponent implements AfterViewInit
     {
       let devs: MonthlyAverage[] = [];
       console.log("Average for period " + this.weatherDataService.monthlyRunningMeanSeries[i].month + " is " +
-                  this.weatherDataService.averageOfAverages.averages[i].temperature);
+                  this.weatherDataService.averageOfAverages.averages[i].aveValue);
       let tempSum: number = 0
       for (let j: number = 0; j < this.weatherDataService.monthlyRunningMeanSeries[i].averages.length; j++)
       {
         let dev: MonthlyAverage = {
-          temperature: this.weatherDataService.monthlyRunningMeanSeries[i].averages[j].temperature -
-                      this.weatherDataService.averageOfAverages.averages[i].temperature,
-          windSpeed: this.weatherDataService.monthlyRunningMeanSeries[i].averages[j].windSpeed -
-                      this.weatherDataService.averageOfAverages.averages[i].windSpeed,
+          aveValue: this.weatherDataService.monthlyRunningMeanSeries[i].averages[j].aveValue -
+                      this.weatherDataService.averageOfAverages.averages[i].aveValue,
           year: this.weatherDataService.monthlyRunningMeanSeries[i].averages[j].year
         }
-        tempSum = tempSum + dev.temperature;
+        tempSum = tempSum + dev.aveValue;
         devs.push(dev);
       }
       console.log("Sum of devs " + tempSum);
@@ -306,10 +302,10 @@ export class GraphDeviationsComponent implements AfterViewInit
     let seasonalCycles: MonthlySeries[] = [];
     for (let i: number = 0; i < 3; i++)
     {
-      seasonalCycles.push(this.loadSeasonalCycle(this.weatherDataService.seasonalData30[i]));
+      seasonalCycles.push(this.loadSeasonalCycle(this.weatherDataService.seasonalTemp30[i]));
     }
     this.weatherDataService.compute90YearSeasonalCycle();
-    seasonalCycles.push(this.loadSeasonalCycle(this.weatherDataService.seasonalData90));
+    seasonalCycles.push(this.loadSeasonalCycle(this.weatherDataService.seasonalTemp90));
 
     this.generateAveragesChart();
     if (this.dataType === this.weatherDataService.PLOT_SEASONAL_CYCLES)
@@ -330,14 +326,13 @@ export class GraphDeviationsComponent implements AfterViewInit
     }
   }
 
-  loadSeasonalCycle(seasonalData: HourlyData[]): MonthlySeries
+  loadSeasonalCycle(seasonalData: FieldData[]): MonthlySeries
   {
     let averages: MonthlyAverage[] = new Array(365);
     for ( let j: number = 0; j < 365; j++)
     {
       let average: MonthlyAverage = {
-        temperature: seasonalData[j].temperature,
-        windSpeed: seasonalData[j].windSpeed,
+        aveValue: seasonalData[j].value,
         year: this.weatherDataService.getDate(j + 1)
       }
       averages[j] = average;
@@ -901,14 +896,14 @@ export class GraphDeviationsComponent implements AfterViewInit
     {
       this.chartOptions.data = newData.map(average => ({
         year: average.year, // Ensure xKey exists
-        [seriesKey]: isTemperature ? average.temperature : average.windSpeed, // Create the dynamic key for the series
+        [seriesKey]: isTemperature ? average.aveValue : 0, // Create the dynamic key for the series
       }));
     } 
     else 
     {
       this.chartOptions.data = this.chartOptions.data.map((existingAverage, index) => ({
         ...existingAverage,
-        [seriesKey]: isTemperature ? newData[index]?.temperature : newData[index]?.windSpeed, // Safely map the new data
+        [seriesKey]: isTemperature ? newData[index]?.aveValue : 0, // Safely map the new data
       }));
     }
   
