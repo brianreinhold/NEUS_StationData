@@ -1,5 +1,12 @@
 <section class="page">
-
+  @if (weatherDataService.detrended) 
+  {
+    <p>FILE: {{weatherDataService.fileName}} detrended</p>
+  }
+  @else 
+  {
+    <p>FILE: {{weatherDataService.fileName}} raw data</p>
+  }
   <h2 class="header-two" >{{getHeader()}}</h2>
   <div class="header-container">
     @if (weatherDataService.tempField.length > 0) {

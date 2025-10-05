@@ -275,7 +275,7 @@ export class NgxGraphDeviationsComponent {
   
   toggleSeries(name: string, index: number): void 
   {
-    console.log("Deviation Series name: " + name);
+    console.log("Deviation Series name: " + name + " index: " + index);
     this.deviationCustomColors[index].enabled = !this.deviationCustomColors[index].enabled;
 
     // Create a filtered data array based upon the button state
@@ -289,7 +289,7 @@ export class NgxGraphDeviationsComponent {
 
   toggleAverageSeries(name: string, index: number): void 
   {
-    console.log("Average Series name: " + name);
+    console.log("Average Series name: " + name + " index: " + index);
     this.averageCustomColors[index].enabled = !this.averageCustomColors[index].enabled;
 
     // Create a filtered data array based upon the button state
@@ -465,6 +465,14 @@ export class NgxGraphDeviationsComponent {
       const color: string = colors[i];
       const averages: MonthlyAverage[] = monthSeries[i].averages;
 
+      for (let j: number = 0; j < monthSeries[i].averages.length; j++)
+      {
+        if (isNaN(monthSeries[i].averages[j].aveValue))
+        {
+          console.log ("average value for month " + i + " for year " + monthSeries[i].averages[j].year + " is NaN (missing)");
+        }
+      }
+
       const series: NgxPoint[] = averages.map((avg: MonthlyAverage): NgxPoint => ({
         name: avg.year, // or new Date(avg.year) if using time scale
         value: isTemperature ? avg.aveValue : 0
@@ -537,6 +545,12 @@ export class NgxGraphDeviationsComponent {
           aveValue: temp / this.weatherDataService.monthlyRunningMeanSeries[month].averages.length,
           year: month.toString()
         }
+      if (isNaN(ave.aveValue))
+      {
+
+        console.log("The average value for month " + month + " in period " + ave.year + " is NaN - all data is missing.")
+        //ave.aveValue = climate[month];
+      }
       this.weatherDataService.averageOfAverages.averages.push(ave);
       this.weatherDataService.averageOfAverages.month = month;
     }
@@ -544,8 +558,8 @@ export class NgxGraphDeviationsComponent {
     let monthlyAveDevSeries: MonthlySeries[] = [];
     for (let i: number = this.weatherDataService.JAN; i <= this.weatherDataService.ANN; i++)
     {
-      console.log("Average for period " + this.weatherDataService.monthlyRunningMeanSeries[i].month + " is " +
-                  this.weatherDataService.averageOfAverages.averages[i].aveValue);
+      //console.log("Average for period " + this.weatherDataService.monthlyRunningMeanSeries[i].month + " is " +
+      //            this.weatherDataService.averageOfAverages.averages[i].aveValue);
       let tempSum: number = 0
       let devs: MonthlyAverage[] = [];
       for (let j: number = 0; j < this.weatherDataService.monthlyRunningMeanSeries[i].averages.length; j++)
@@ -564,7 +578,7 @@ export class NgxGraphDeviationsComponent {
         };
       monthlyAveDevSeries.push(monthlyAveDev);
 
-      console.log("Sum of devs " + tempSum);
+      //console.log("Sum of devs " + tempSum);
       //this.addAverageLineSeries(this.weatherDataService.COLORS[i], this.weatherDataService.LABELS[i], devs, true);
     }
     for(let i: number = 0; i < 17; i++)
@@ -916,6 +930,13 @@ export class NgxGraphDeviationsComponent {
       {
         this.deviationLineData = [];
         this.loadAnomalyAmplitudesSeasons();
+        // We can disable some of the lines initially here
+        this.toggleSeries("Fall", 11);
+        this.toggleSeries("Fall", 10);
+        this.toggleSeries("Fall", 9);
+        this.toggleSeries("Spring", 5);
+        this.toggleSeries("Spring", 4);
+        this.toggleSeries("Spring", 3);
       }
       else if (selectedValue === this.weatherDataService.ANOMALY_AMPLITUDES_DIFFS_30_YRS)
       {
@@ -934,18 +955,34 @@ export class NgxGraphDeviationsComponent {
         this.deviationLineData = [];
         this.averageLineData = [];
         this.loadNYearMonthlyAverages(true);
+        // We disable all the lines initially here
+        for (let i: number = 0; i < this.weatherDataService.LABELS.length; i++)
+        {
+          this.toggleAverageSeries(this.weatherDataService.LABELS[i], i);
+        }
+        this.toggleAverageSeries(this.weatherDataService.LABELS[12], 12);
       }
       else if (selectedValue === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_DEVS)
       {
         this.deviationLineData = [];
         this.averageLineData = [];
         this.loadNYearMonthlyAverageDepartures(true);
+        // We disable all the lines initially here
+        for (let i: number = 0; i < this.weatherDataService.LABELS.length; i++)
+        {
+          this.toggleAverageSeries(this.weatherDataService.LABELS[i], i);
+        }
+        this.toggleAverageSeries(this.weatherDataService.LABELS[12], 12);
       }
       else if (selectedValue === this.weatherDataService.PLOT_N_YEAR_VARIANCES)
       {
         this.deviationLineData = [];
         this.averageLineData = [];
         this.loadNYearVariances(true);
+        for (let i: number = 1; i < 5; i++)
+        {
+          this.toggleAverageSeries(this.weatherDataService.LABELS[12 + i], i);
+        }
       }
       else if (selectedValue === this.weatherDataService.PLOT_MONTHLY_MEAN_WINDS)
       {
@@ -1009,8 +1046,22 @@ export class NgxGraphDeviationsComponent {
     if (this.dataType === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS) this.loadNYearMonthlyAverages(true);
      if (this.dataType === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_DEVS) this.loadNYearMonthlyAverageDepartures(true);
     if (this.dataType === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS) this.loadNYearMonthlyAverages(false);
-    if (this.dataType === this.weatherDataService.PLOT_N_YEAR_VARIANCES) this.loadNYearVariances(true);
+    if (this.dataType === this.weatherDataService.PLOT_N_YEAR_VARIANCES)
+    {
+      this.loadNYearVariances(true);
+      for (let i: number = 1; i < 5; i++)
+      {
+        this.toggleAverageSeries(this.weatherDataService.LABELS[i], i);
+      }
+      return;
+    }
     if (this.dataType === this.weatherDataService.PLOT_N_YEAR_VARIANCES_WINDS) this.loadNYearVariances(false);
+    // We disable all the lines initially here
+    for (let i: number = 0; i < this.weatherDataService.LABELS.length; i++)
+    {
+      this.toggleAverageSeries(this.weatherDataService.LABELS[i], i);
+    }
+    this.toggleAverageSeries(this.weatherDataService.LABELS[12], 12);
 
   }
 

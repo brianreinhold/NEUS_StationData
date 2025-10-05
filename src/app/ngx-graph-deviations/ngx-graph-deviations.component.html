@@ -1,5 +1,13 @@
 <section class="page">
   <div class="header-ngx">
+    @if (weatherDataService.detrended) 
+    {
+      <p>FILE: {{weatherDataService.fileName}} detrended</p>
+    }
+    @else 
+    {
+      <p>FILE: {{weatherDataService.fileName}} raw data</p>
+    }
     <h2 >{{getHeader()}}</h2>
     <button class="move" (click)="exportChartAsSVG()">Export Chart as SVG</button>
   </div>

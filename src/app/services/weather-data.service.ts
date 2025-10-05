@@ -297,7 +297,7 @@ export class WeatherDataService {
 
   seasonalTemp90: FieldData[] = [];  // This is the 90-year temperature seasonal cycle
   seasonalTemp90Offset: FieldData[] = [];  // This array is only used when generating a plot of the 90-year seasonal cycle
-  seasonalTemp90Done: boolean = false; // Indicates whether the temeprature seasonal cycle has been calculated
+  seasonalTemp90Done: boolean = false; // Indicates whether the temperature seasonal cycle has been calculated
 
   seasonalTemp30: FieldData[][] =  Array.from({ length: 3 }, () => []);  // This is the 30-year temperature seasonal cycles
   seasonalTemp30Offset: FieldData[][] = Array.from({ length: 3 }, () => []); // This array is only used when generating a plot.
@@ -357,6 +357,8 @@ export class WeatherDataService {
                                          {anomalies: [], threshold: 0}, 
                                          {anomalies: [], threshold: 0}, 
                                          {anomalies: [], threshold: 0}];
+  fileName: string = '';
+  detrended: boolean = false;
 
   constructor() 
   {
@@ -418,6 +420,7 @@ export class WeatherDataService {
 
       if (file.name.includes('.csv'))
       {
+        this.fileName = file.name;
         rows.forEach((row, index) => 
         {
           if (index > 0 && row.length > 0) 
@@ -921,16 +924,23 @@ export class WeatherDataService {
           {
             if (!isNaN(this.tempField[index].value))
             {
-              tempCount++;
               temperatureSum = temperatureSum + this.tempField[index].value;
             }
+            else
+            {
+              let dayOfYear: number = daysToStartOfMonth[month] + day;
+              temperatureSum = temperatureSum + this.seasonalTemp90[dayOfYear].value;  // Put in climatology
+            }
+            tempCount++;
             index++;
           }
         }
+
         let monthlyAverage: MonthlyAverage = {
           aveValue: temperatureSum / tempCount,
           year: year.toString()
         }
+        //console.log("Average for " + (month + 1) + "/" + year + " is " + monthlyAverage.aveValue + " using " + tempCount + " samples");
         monthlyAverages.push(monthlyAverage);        
       }
       let series: MonthlySeries = {
@@ -956,8 +966,9 @@ export class WeatherDataService {
     let missing: number[] = [0, 0, 0, 0];
     let count: number[] = [0, 0, 0, 0];
     let year: number = 1935;
+    let endIndex = this.getIndexFromDate('12/31/2024')
 
-    for (let index = 0; index < this.tempField.length; index++)
+    for (let index = 0; index < endIndex; index++)
     {
       let date: string = this.tempField[index].date;
       if (date.startsWith(this.WINTER_START) && season != this.WINTER)
@@ -1203,7 +1214,7 @@ export class WeatherDataService {
   {
     let startIndex: number = 0
     let endIndex: number = 0
-    if (!this.seasonalTemp90Done) return;
+    if (!this.seasonalTemp90Done) return; // the season cycle has been computed
     if (this.seasonalDevs[0].length > 0) return; // Already done
     // Array has 3 30 year periods for each season
     // Loop over seasons
@@ -1216,21 +1227,21 @@ export class WeatherDataService {
         // Do for three 30 year periods
         // 1/1/1935 - 1/1/1965
         // 1/1/1965 - 1/1/1995
-        // 1/1/1995 - end of data
-        if (m === 0) 
+        // 1/1/1995 - 1/1/2025
+        if (m === 0) // Period 1/1/1935 - 1/1/1965
         {
           startIndex = this.getIndexFromDate('1/1/1935');
           endIndex = this.getIndexFromDate('12/31/1964');
         }
-        else if (m === 1) 
+        else if (m === 1)  // Period 1/1/1965 - 1/1/1995
         {
           startIndex = this.getIndexFromDate('1/1/1965');
           endIndex = this.getIndexFromDate('12/31/1994');
         }
-        else if (m === 2) 
+        else if (m === 2) // Period 1/1/1995 - 1/1/2025
         {
           startIndex = this.getIndexFromDate('1/1/1995');
-          endIndex = this.getIndexFromDate('3/17/2025');
+          endIndex = this.getIndexFromDate('12/31/2024');
         }
         let average: number = 0;
         let nonNans: number = 0;
@@ -1299,7 +1310,7 @@ export class WeatherDataService {
             this.seasonalDevs[arrayIndex][anomaly].y = this.seasonalDevs[arrayIndex][anomaly].y + 1;
           }
         }
-        console.log("Season " + k + " 30-yr period " + m + " array index: " + arrayIndex);
+        console.log("Season " + k + " 30-yr period " + m + " array index: " + arrayIndex + " Number of entries " + this.seasonalDevs[arrayIndex].length);
         for (let x = 0; x < this.seasonalDevs[arrayIndex].length; x++)
         {
           if (this.seasonalDevs[arrayIndex][x].y === 0) this.seasonalDevs[arrayIndex][x].y = 0.8; // So I can use log
@@ -1688,6 +1699,7 @@ export class WeatherDataService {
 
   detrendRawData()
   {
+    this.detrended = true;
     this.computeMonthlyAverages();
     // This loads the array 'this.monthlySeries' with the sequence of 90 averages as a function
     // of month, season, and year.
