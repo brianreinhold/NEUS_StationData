@@ -83,7 +83,7 @@ export interface PersistentAnomalies
 export const daysToStartOfMonth: number[] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
 export const daysPerMonth: number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 export const daysToStartOfSeason: number[] = [354, 82, 158, 220];
-export const MSMTS_PER_DAY: number = 2;
+export let MSMTS_PER_DAY: number = 2;
 
 
 @Injectable({
@@ -358,7 +358,8 @@ export class WeatherDataService {
                                          {anomalies: [], threshold: 0}, 
                                          {anomalies: [], threshold: 0}];
   fileName: string = '';
-  detrended: boolean = false;
+  detrended: boolean = true;
+  useMaxMin: boolean = false;
 
   constructor() 
   {
@@ -442,20 +443,35 @@ export class WeatherDataService {
             // So far the csv data time stamp has only MM/DD/YYYY. To make it consistent with the MWO format we separate the
             // hour and minute with a space and no leading zero.
             this.rawCsvData.push(data);
-            const tempData: FieldData =
+            if (this.useMaxMin)
             {
-              date: data.date + ' 6:00',
-              value: data.minTemp,
-              season: 0
+              MSMTS_PER_DAY = 2;
+              const tempData: FieldData =
+              {
+                date: data.date + ' 6:00',
+                value: data.minTemp,
+                season: 0
+              }
+              this.tempField.push(tempData);
+              const tempData2: FieldData =
+              {
+                date: data.date + ' 18:00',
+                value: data.maxTemp,
+                season: 0
+              }
+              this.tempField.push(tempData2);
             }
-            this.tempField.push(tempData);
-            const tempData2: FieldData =
+            else
             {
-              date: data.date + ' 18:00',
-              value: data.maxTemp,
-              season: 0
+              MSMTS_PER_DAY = 1;
+              const tempData: FieldData =
+              {
+                date: data.date + ' 12:00',
+                value: (data.minTemp + data.maxTemp) / 2,
+                season: 0
+              }
+              this.tempField.push(tempData);
             }
-            this.tempField.push(tempData2);
           }
         });
         console.log(`Weather Data Loaded. ${this.rawCsvData.length} days loaded.`);

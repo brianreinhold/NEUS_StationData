@@ -30,7 +30,8 @@ export class NgxGraphDataComponent
   customColors: { name: string; value: string }[] = [];  // ngx-charts uses this to color the bars
   customWindColors: { name: string; value: string }[] = [];  // ngx-charts uses this to color the lines
   chartVisible = true;
-  value: string = "no";
+  detrend: string = "yes";
+  usemean: string = 'yes';
 
   // yScaleMin: number = -50;
   // yScaleMax: number = 75;
@@ -86,14 +87,18 @@ export class NgxGraphDataComponent
 
       if (file !== undefined && file.name.includes('.csv') )
       {
+        if (this.usemean !== "yes")
+        {
+          this.weatherDataService.useMaxMin = true;
+        }
         await this.weatherDataService.loadCSVFileFromUserSelection(file);
         console.log('Weather data loaded into tempField');
         // Here we add to data struct a code for what season the hourly is in
         // This turned out to be convenient since we analyized the data by season 
         // so frequently. In addition we defined our own seasonal periods.
         this.weatherDataService.addSeasons();
-        console.log("Detrend selection: " + this.value);
-        if (this.value === "yes")
+        console.log("Detrend selection: " + this.detrend);
+        if (this.detrend === "yes")
         {
           this.weatherDataService.detrendRawData();
         }

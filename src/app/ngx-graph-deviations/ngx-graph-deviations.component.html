@@ -81,6 +81,7 @@
       <div class="chart-wrapper">
         <div class="chart-container">
           <ngx-charts-line-chart
+            [animations]="false"
             [results]="deviationLineDataFiltered"
             [customColors]="deviationCustomColorsFiltered"
             [xAxis]="true"

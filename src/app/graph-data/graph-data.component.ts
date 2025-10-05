@@ -75,6 +75,9 @@ export class GraphDataComponent implements AfterViewInit{
 
   dataType: string = '';  // Default data type is raw data
 
+  detrend: string = "yes";
+  usemean: string = 'yes';
+
   constructor(@Inject(DOCUMENT) private document: Document,
               private router: Router,
               private cdr: ChangeDetectorRef, 
@@ -120,6 +123,10 @@ export class GraphDataComponent implements AfterViewInit{
       const file = input.files[0];
       if (file.name.includes('.csv') )
       {
+        if (this.usemean !== "yes")
+        {
+          this.weatherDataService.useMaxMin = true;
+        }
         await this.weatherDataService.loadCSVFileFromUserSelection(file);
         console.log('Weather data loaded into tempField');
         // Here we add to data struct a code for what season the hourly is in
@@ -127,7 +134,10 @@ export class GraphDataComponent implements AfterViewInit{
         // so frequently. In addition we defined our own seasonal periods.
 
         this.weatherDataService.addSeasons();
-        this.weatherDataService.detrendRawData();
+        if (this.detrend === "yes")
+        {
+          this.weatherDataService.detrendRawData();
+        }
         this.displayData();
       }
       else

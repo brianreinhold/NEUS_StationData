@@ -7,10 +7,17 @@
       <input id="fileInput" type="file" (change)="onFileSelected($event)" class="hidden-input" />
       <form>
         <p>Detrend Data?</p>
-        <input type="radio" id="yes" name="detrend" value="yes" [(ngModel)] = "value">
+        <input type="radio" id="yes" name="detrend" value="yes" [(ngModel)] = "detrend">
         <label for="yes">De-trend Data</label><br>
-        <input type="radio" id="no" name="detrend" value="no" checked [(ngModel)] = "value">
+        <input type="radio" id="no" name="detrend" value="no" checked [(ngModel)] = "detrend">
         <label for="no">Use raw data</label><br>
+      </form>
+      <form>
+        <p>Use Maximum and Minimum Values?</p>
+        <input type="radio" id="yesmean" name="maxmin" value="yes" [(ngModel)] = "usemean">
+        <label for="yes">Create days with just the average value</label><br>
+        <input type="radio" id="nomean" name="maxmin" value="no" checked [(ngModel)] = "usemean">
+        <label for="no">Create days with both minimum and maximum values</label><br>
       </form>
     </div>
   }
@@ -70,7 +77,8 @@
       <div class="chart-wrapper">
         <div class="chart-container">
 
-          <ngx-charts-bar-vertical 
+          <ngx-charts-bar-vertical
+            [animations]="false"
             [results]="chartData" 
             [xAxis]="true" 
             [yAxis]="true" 
