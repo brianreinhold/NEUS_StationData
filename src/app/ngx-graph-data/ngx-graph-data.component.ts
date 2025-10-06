@@ -100,6 +100,12 @@ export class NgxGraphDataComponent
         console.log("Detrend selection: " + this.detrend);
         if (this.detrend === "yes")
         {
+          this.weatherDataService.detrended = true;
+          // For missing data (and there is always missing data) we put in the
+          // climatological mean. The problem is that we have not computed that yet
+          // as we want to compute the cycle based upon detrended data. So we are
+          // going to compute the seasonal cycle based upon the raw data and then after
+          // detrending compute the new seasonal cycle.
           this.weatherDataService.detrendRawData();
         }
         this.displayData();

@@ -358,7 +358,7 @@ export class WeatherDataService {
                                          {anomalies: [], threshold: 0}, 
                                          {anomalies: [], threshold: 0}];
   fileName: string = '';
-  detrended: boolean = true;
+  detrended: boolean = false;
   useMaxMin: boolean = false;
 
   constructor() 
@@ -442,20 +442,31 @@ export class WeatherDataService {
             // For the max temperature we will add to the time stamp 18:00 for 6 PM
             // So far the csv data time stamp has only MM/DD/YYYY. To make it consistent with the MWO format we separate the
             // hour and minute with a space and no leading zero.
+
+            // Turns out other files have used YYYY-MM-DD. We have changed that to YYYY/MM/DD.
+            // Now we need to reverse that. And not only that it is padding single digits with 
+            // a leading 0. WHAT A GODDAMN PAIN!!!
             this.rawCsvData.push(data);
+            let date: string = data.date;
+            let parsedDate: string[] = date.split("/");
+            if (parsedDate[0].length === 4)
+            {
+              // Damn inconsistent file formats .... Takes out the leading 0's
+              date = Number(parsedDate[1]).toString() + "/" + Number(parsedDate[2]).toString() + "/" + parsedDate[0];
+            }
             if (this.useMaxMin)
             {
               MSMTS_PER_DAY = 2;
               const tempData: FieldData =
               {
-                date: data.date + ' 6:00',
+                date: date + ' 6:00',
                 value: data.minTemp,
                 season: 0
               }
               this.tempField.push(tempData);
               const tempData2: FieldData =
               {
-                date: data.date + ' 18:00',
+                date: date + ' 18:00',
                 value: data.maxTemp,
                 season: 0
               }
@@ -466,7 +477,7 @@ export class WeatherDataService {
               MSMTS_PER_DAY = 1;
               const tempData: FieldData =
               {
-                date: data.date + ' 12:00',
+                date: date + ' 12:00',
                 value: (data.minTemp + data.maxTemp) / 2,
                 season: 0
               }
@@ -901,6 +912,7 @@ export class WeatherDataService {
     //console.log(index);
     while(true)
     {
+      if (this.tempField[index] === undefined) console.log("index: " + index + " Length: " + this.tempField.length + " Date: " + date);
       let date2: string = this.tempField[index].date;
       //console.log(date2);
       const dateStrs2: string[] = date2.split('/');
@@ -1021,9 +1033,15 @@ export class WeatherDataService {
       }
       if (!isNaN(this.tempField[index].value))
       {
-        count[season]++;
         temperatureSum[season] = temperatureSum[season] + this.tempField[index].value;
       }
+      else
+      {
+        let dates: string[] = this.tempField[index].date.split('/');
+        let dayOfYear: number = daysToStartOfMonth[Number(dates[0]) - 1] + Number(dates[1]) - 1;
+        temperatureSum[season] = temperatureSum[season] + this.seasonalTemp90[dayOfYear].value;  // Put in climatology
+      }
+      count[season]++;
     }
     for (let i = this.WINTER; i <= this.FALL; i++)
     {
@@ -1715,8 +1733,8 @@ export class WeatherDataService {
 
   detrendRawData()
   {
-    this.detrended = true;
-    this.computeMonthlyAverages();
+    this.compute90YearSeasonalCycle();
+    this.computeMonthlyAverages(); // Computes both monthly, seasonal, and annual means
     // This loads the array 'this.monthlySeries' with the sequence of 90 averages as a function
     // of month, season, and year.
     let coeffs: CubicCoefficients[] = [];
@@ -1729,7 +1747,7 @@ export class WeatherDataService {
     let trend: number = 0;
     let season: number = -1;
     let year: number = 1936;
-    while( i < this.tempField.length)  // Remove yearly trend
+    while( i < this.tempField.length)  // Remove seasonal trend
     {
       if (this.tempField[i].season !== season)
       {
@@ -1762,7 +1780,8 @@ export class WeatherDataService {
     // }
     // console.log("Data detrended: a: " + coeffs[this.ANN].a + " b: " + coeffs[this.ANN].b + " c: " + coeffs[this.ANN].c + " d: " + coeffs[this.ANN].d);
     // reset 
-    this.monthlySeries = [];
+    this.seasonalTemp90Done = false;    // Force a re-do now using detrended data
+    this.monthlySeries = [];  // Force a redo now using detrended data
   }
 
   // removeTrend()
