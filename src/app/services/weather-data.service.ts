@@ -96,10 +96,10 @@ export class WeatherDataService {
   // Spring: Mar 23 - Jun 6   
   // Summer: Jun 7 - Sept 7   92
   // Fall: Sept 8 - Dec 19
-  readonly WINTER_START: string = "12/20"// "12/3" //"12/20"
-  readonly SPRING_START: string = "3/23" // "3/15" //"3/23"
-  readonly SUMMER_START: string = "6/7" // "6/5" //"6/7"
-  readonly FALL_START: string = "9/17" // "9/17" //"9/8"
+  readonly WINTER_START: string = "-12-20";// "-12-3" //"-12-20"
+  readonly SPRING_START: string = "-03-23"; // "-3-15" //"-3-23"
+  readonly SUMMER_START: string = "-06-07"; // "-6-5" //"-6-7"
+  readonly FALL_START: string = "-09-17"; // "-9-17" //"-9-8"
 
   // Seasons codes used in hourly data
   readonly WINTER: number = 0;    // Effectively makes it a 'const'
@@ -422,19 +422,21 @@ export class WeatherDataService {
       if (file.name.includes('.csv'))
       {
         this.fileName = file.name;
-        rows.forEach((row, index) => 
+        rows.forEach((row:string, index:number) => 
         {
-          if (index > 0 && row.length > 0) 
-          { // index > 0 to skip header row; row.length > 0 to ignore empty rows
-            const columns: string[] = row.split(',');
+          // index > 0 to skip file info row
+          // index > 1 to skip header row; row.length > 0 to ignore empty rows
+          if (index > 1 && row.length > 0) 
+          {
+            const columns: string[] = row.replaceAll('"', '').split(',');
             const data: CsvData = 
             {
               date: columns[0],
-              maxTemp: Number(columns[1]) !== undefined ? Number(columns[1]) : NaN,
-              minTemp: Number(columns[2]) !== undefined ? Number(columns[2]) : NaN,
-              precip: columns[3].includes('M') || columns[3].includes('T') ? 0 : Number(columns[3]) !== undefined ? Number(columns[3]) : NaN,
-              snowfall: columns[4].includes('M') || columns[3].includes('T') ? 0 : Number(columns[4]) !== undefined ? Number(columns[4]) : NaN,
-              snowDepth: columns[5].includes('M') || columns[3].includes('T') ? 0 : Number(columns[5]) !== undefined ? Number(columns[5]) : NaN,
+              maxTemp: this.parseWeatherValue(columns[1]),
+              minTemp: this.parseWeatherValue(columns[2]),
+              precip: this.parseWeatherValue(columns[3]),
+              snowfall: this.parseWeatherValue(columns[4]),
+              snowDepth: this.parseWeatherValue(columns[5]),
               season: 0
             };
             // To plot a time series of temperature, we need take the max and min and make two tempField array entries.
@@ -447,26 +449,26 @@ export class WeatherDataService {
             // Now we need to reverse that. And not only that it is padding single digits with 
             // a leading 0. WHAT A GODDAMN PAIN!!!
             this.rawCsvData.push(data);
-            let date: string = data.date;
-            let parsedDate: string[] = date.split("/");
-            if (parsedDate[0].length === 4)
-            {
-              // Damn inconsistent file formats .... Takes out the leading 0's
-              date = Number(parsedDate[1]).toString() + "/" + Number(parsedDate[2]).toString() + "/" + parsedDate[0];
-            }
+            // let date: string = data.date;
+            // let parsedDate: string[] = date.split("/");
+            // if (parsedDate[0].length === 4)
+            // {
+            //   // Damn inconsistent file formats .... Takes out the leading 0's
+            //   date = Number(parsedDate[1]).toString() + "/" + Number(parsedDate[2]).toString() + "/" + parsedDate[0];
+            // }
             if (this.useMaxMin)
             {
               MSMTS_PER_DAY = 2;
               const tempData: FieldData =
               {
-                date: date + ' 6:00',
+                date: data.date + '-6:00',
                 value: data.minTemp,
                 season: 0
               }
               this.tempField.push(tempData);
               const tempData2: FieldData =
               {
-                date: date + ' 18:00',
+                date: data.date + '-18:00',
                 value: data.maxTemp,
                 season: 0
               }
@@ -477,7 +479,7 @@ export class WeatherDataService {
               MSMTS_PER_DAY = 1;
               const tempData: FieldData =
               {
-                date: date + ' 12:00',
+                date: data.date + '-12:00',
                 value: (data.minTemp + data.maxTemp) / 2,
                 season: 0
               }
@@ -497,6 +499,13 @@ export class WeatherDataService {
     {
       console.error('Error loading CSV file:', error);
     }
+  }
+
+  private parseWeatherValue(value: string | undefined): number
+  {
+    if (value === undefined || value.includes('-9999') || value.includes('M')) return NaN;
+    if (value.includes('T')) return 0;
+    return Number(value);
   }
 
   private readFileAsText(file: File): Promise<string> 
@@ -798,7 +807,7 @@ export class WeatherDataService {
     if (this.tempField.length === 0) return;   // Data file has not yet been loaded
 
     let startYear: number[] = [1935, 1965, 1995];
-    let startDate: string[] = ['1/1/1935', '1/1/1965', '1/1/1995'];
+    let startDate: string[] = ['1935-1-1', '1965-1-1', '1995-1-1'];
 
     let seriesIndex: number = 0;
     let year: number = 1935;  // First year of data
@@ -895,18 +904,18 @@ export class WeatherDataService {
     for ( let i: number = 0; i < 11; i++)
     {
       // Makes a date with month/day
-      if (dayOfYear <= daysToStartOfMonth[i + 1]) return (i + 1) + '/' + (dayOfYear -  daysToStartOfMonth[i]);
+      if (dayOfYear <= daysToStartOfMonth[i + 1]) return (i + 1) + '-' + (dayOfYear -  daysToStartOfMonth[i]);
     }
     // Do December
-    return '12/' +  (dayOfYear -  daysToStartOfMonth[11]) ;
+    return '12-' +  (dayOfYear -  daysToStartOfMonth[11]) ;
   }
 
   getIndexFromDate(date: string): number
   {
-    const dateStrs: string[] = date.split('/');
-    const day: number = Number(dateStrs[1]) - 1;
-    const month: number = Number(dateStrs[0]) - 1;
-    const year: number = Number(dateStrs[2].substring(0, 4));
+    const dateStrs: string[] = date.split('-');
+    const day: number = Number(dateStrs[2]) - 1;
+    const month: number = Number(dateStrs[1]) - 1;
+    const year: number = Number(dateStrs[0].substring(0, 4));
     const numberOfLeapYears: number = (year - 1933) >> 2;
     let index: number = ((year - 1935) * 365 + daysToStartOfMonth[month] + day + numberOfLeapYears) * MSMTS_PER_DAY;
     //console.log(index);
@@ -915,10 +924,10 @@ export class WeatherDataService {
       if (this.tempField[index] === undefined) console.log("index: " + index + " Length: " + this.tempField.length + " Date: " + date);
       let date2: string = this.tempField[index].date;
       //console.log(date2);
-      const dateStrs2: string[] = date2.split('/');
-      const day2: number = Number(dateStrs2[1]) - 1;
-      const month2: number = Number(dateStrs2[0]) - 1;
-      const year2: number = Number(dateStrs2[2].substring(0, 4));
+      const dateStrs2: string[] = date2.split('-');
+      const day2: number = Number(dateStrs2[2]) - 1;
+      const month2: number = Number(dateStrs2[1]) - 1;
+      const year2: number = Number(dateStrs2[0].substring(0, 4));
       if (day2 === day && month2 === month && year2 === year)
       {
         return index;
@@ -940,7 +949,7 @@ export class WeatherDataService {
       {
         let temperatureSum: number = 0;
         let windSpeedSum: number = 0;
-        let date: string = (month + 1).toString() + '/1/' + year.toString(); // Start at first of month
+        let date: string = year.toString() + '-' + (month + 1).toString() + '-1'; // Start at first of month
         let index = this.getIndexFromDate(date);
         // For each day in month
         let tempCount: number = 0;
@@ -991,15 +1000,14 @@ export class WeatherDataService {
     let seasonalAverages: MonthlyAverage[][] = [[], [], [], []];
     let season: number = this.WINTER;
     let temperatureSum: number[] = [0, 0, 0, 0];
-    let missing: number[] = [0, 0, 0, 0];
     let count: number[] = [0, 0, 0, 0];
     let year: number = 1935;
-    let endIndex = this.getIndexFromDate('12/31/2024')
+    let endIndex = this.getIndexFromDate('2024-12-31')
 
     for (let index = 0; index < endIndex; index++)
     {
       let date: string = this.tempField[index].date;
-      if (date.startsWith(this.WINTER_START) && season != this.WINTER)
+      if (date.includes(this.WINTER_START) && season != this.WINTER)
       {
         for (let i: number = this.WINTER; i <= this.FALL; i++)
         {
@@ -1011,22 +1019,21 @@ export class WeatherDataService {
           seasonalAverages[i].push(monthlyAverage);
         }
         temperatureSum = [0, 0, 0, 0];
-        missing = [0, 0, 0, 0];
         count = [0, 0, 0, 0];
         year++;        
         season = this.WINTER;
       }
-      else if (date.startsWith(this.SPRING_START) && season != this.SPRING)
+      else if (date.includes(this.SPRING_START) && season != this.SPRING)
       {
         //console.log("Start spring: " + date)
         season = this.SPRING;
       }
-      else if (date.startsWith(this.SUMMER_START) && season != this.SUMMER)
+      else if (date.includes(this.SUMMER_START) && season != this.SUMMER)
       {
         //console.log("Start summer: " + date)
         season = this.SUMMER;
       }
-      else if (date.startsWith(this.FALL_START) && season != this.FALL)
+      else if (date.includes(this.FALL_START) && season != this.FALL)
       {
         //console.log("Start fall: " + date)
         season = this.FALL;
@@ -1037,8 +1044,8 @@ export class WeatherDataService {
       }
       else
       {
-        let dates: string[] = this.tempField[index].date.split('/');
-        let dayOfYear: number = daysToStartOfMonth[Number(dates[0]) - 1] + Number(dates[1]) - 1;
+        let dates: string[] = this.tempField[index].date.split('-');
+        let dayOfYear: number = daysToStartOfMonth[Number(dates[1]) - 1] + Number(dates[2]) - 1;
         temperatureSum[season] = temperatureSum[season] + this.seasonalTemp90[dayOfYear].value;  // Put in climatology
       }
       count[season]++;
@@ -1140,9 +1147,9 @@ export class WeatherDataService {
     let variances: MonthlyAverage[][] = [[], [], [], [], []];
     for (let year = 1935; year < (2026 - noOfYears); year++)
     {
-      let startDate: string = '1/1/' + year.toString();
+      let startDate: string = year.toString() + '-1-1';
       let startIndex: number = this.getIndexFromDate(startDate);
-      let endDate: string = '1/1/' + (year + noOfYears).toString();
+      let endDate: string = (year + noOfYears).toString() + '-1-1';
       let endIndex: number = this.getIndexFromDate(endDate);
       this.computeVariances(startIndex, endIndex);
       for (let i: number = 0; i < 5; i++)
@@ -1180,10 +1187,10 @@ export class WeatherDataService {
         nans = nans + 1;
         continue;
       }
-      const dateStrs: string[] = this.tempField[i].date.split('/');
+      const dateStrs: string[] = this.tempField[i].date.split('-');
       //console.log("Date strings: " + dateStrs);
-      const day: number = Number(dateStrs[1]) - 1;
-      const month: number = Number(dateStrs[0]) - 1;
+      const day: number = Number(dateStrs[2]) - 1;
+      const month: number = Number(dateStrs[1]) - 1;
       const dayOfYear: number = day + daysToStartOfMonth[month];
       average = average + (this.tempField[i].value - this.seasonalTemp90[dayOfYear].value);
     }
@@ -1214,10 +1221,10 @@ export class WeatherDataService {
     for (let i = 0; i < numberOfMsmts; i++)
     {
       let index: number = i + startIndex;
-      const dateStrs: string[] = this.tempField[index].date.split('/');
+      const dateStrs: string[] = this.tempField[index].date.split('-');
       //console.log("Date strings: " + dateStrs);
-      const day: number = Number(dateStrs[1]) - 1;
-      const month: number = Number(dateStrs[0]) - 1;
+      const day: number = Number(dateStrs[2]) - 1;
+      const month: number = Number(dateStrs[1]) - 1;
       const dayOfYear: number = day + daysToStartOfMonth[month];
       let anomaly: number = this.tempField[index].value - this.seasonalTemp90[dayOfYear].value - average;
       if (isNaN(anomaly))
@@ -1259,23 +1266,23 @@ export class WeatherDataService {
       for (let m: number = 0; m < 3; m++)
       {
         // Do for three 30 year periods
-        // 1/1/1935 - 1/1/1965
-        // 1/1/1965 - 1/1/1995
-        // 1/1/1995 - 1/1/2025
-        if (m === 0) // Period 1/1/1935 - 1/1/1965
+        // 1935-1-1 to 1965-1-1
+        // 1965-1-1 to 1995-1-1
+        // 1995-1-1 to 2025-1-1
+        if (m === 0) // Period  to 1965-1-1
         {
-          startIndex = this.getIndexFromDate('1/1/1935');
-          endIndex = this.getIndexFromDate('12/31/1964');
+          startIndex = this.getIndexFromDate('1935-1-1');
+          endIndex = this.getIndexFromDate('1964-12-31');
         }
-        else if (m === 1)  // Period 1/1/1965 - 1/1/1995
+        else if (m === 1)  // Period 1965-1-1 to 1995-1-1
         {
-          startIndex = this.getIndexFromDate('1/1/1965');
-          endIndex = this.getIndexFromDate('12/31/1994');
+          startIndex = this.getIndexFromDate('1965-1-1');
+          endIndex = this.getIndexFromDate('1994-12-31');
         }
-        else if (m === 2) // Period 1/1/1995 - 1/1/2025
+        else if (m === 2) // Period 1995-1-1 to 2025-1-1
         {
-          startIndex = this.getIndexFromDate('1/1/1995');
-          endIndex = this.getIndexFromDate('12/31/2024');
+          startIndex = this.getIndexFromDate('1995-1-1');
+          endIndex = this.getIndexFromDate('2024-12-31');
         }
         let average: number = 0;
         let nonNans: number = 0;
@@ -1291,10 +1298,10 @@ export class WeatherDataService {
           if (!isNaN(this.tempField[i].value))
           {
             nonNans = nonNans + 1;
-            const dateStrs: string[] = this.tempField[i].date.split('/');
+            const dateStrs: string[] = this.tempField[i].date.split('-');
             //console.log("Date strings: " + dateStrs);
-            const day: number = Number(dateStrs[1]) - 1;
-            const month: number = Number(dateStrs[0]) - 1;
+            const day: number = Number(dateStrs[2]) - 1;
+            const month: number = Number(dateStrs[1]) - 1;
             const dayOfYear: number = day + daysToStartOfMonth[month];
             average = average + this.tempField[i].value - this.seasonalTemp90[dayOfYear].value;
           }
@@ -1328,10 +1335,10 @@ export class WeatherDataService {
           if (!isNaN(this.tempField[i].value))
           {
             // We need to find the correct seasonal mean to subtract
-            const dateStrs: string[] = this.tempField[i].date.split('/');
+            const dateStrs: string[] = this.tempField[i].date.split('-');
             //console.log("Date strings: " + dateStrs);
-            const day: number = Number(dateStrs[1]) - 1;
-            const month: number = Number(dateStrs[0]) - 1;
+            const day: number = Number(dateStrs[2]) - 1;
+            const month: number = Number(dateStrs[1]) - 1;
             const dayOfYear: number = day + daysToStartOfMonth[month];
             let anomaly: number = this.tempField[i].value - this.seasonalTemp90[dayOfYear].value - average;
 
@@ -1363,10 +1370,10 @@ export class WeatherDataService {
       this.tempAnomalies = new Array(this.tempField.length); // Create the new array of objects
       for (let index: number = 0; index < this.tempField.length; index++)
       {
-        const dateStrs: string[] = this.tempField[index].date.split('/');
+        const dateStrs: string[] = this.tempField[index].date.split('-');
         //console.log("Date strings: " + dateStrs);
-        const day: number = Number(dateStrs[1]);
-        const month: number = Number(dateStrs[0]);
+        const day: number = Number(dateStrs[2]);
+        const month: number = Number(dateStrs[1]);
         const dayOfYear: number = day + daysToStartOfMonth[month - 1] - 1;
         //console.log("Day of year: " + (dayOfYear + 1));
         // Initialize each element of the array as an object
@@ -1544,29 +1551,25 @@ export class WeatherDataService {
   // Used to add the season to the data structure when reading the raw data from a file
   addSeasons()
   {
-    // WINTER_START = "12/1"// "12/3" //"12/20"
-    // SPRING_START = "3/1" // "3/23"
-    // SUMMER_START = "6/1" // "6/5" //"6/7"
-    // FALL_START = "9/1" // "9/17" //"9/8"
     let season: number = this.WINTER;
     for (let index = 0; index < this.tempField.length; index++)
     {
       let date: string = this.tempField[index].date;
-      if (date.startsWith(this.WINTER_START) && season != this.WINTER)
+      if (date.includes(this.WINTER_START) && season !== this.WINTER)
       {     
         season = this.WINTER;
       }
-      else if (date.startsWith(this.SPRING_START) && season != this.SPRING)
+      else if (date.includes(this.SPRING_START) && season !== this.SPRING)
       {
         //console.log("Start spring: " + date)
         season = this.SPRING;
       }
-      else if (date.startsWith(this.SUMMER_START) && season != this.SUMMER)
+      else if (date.includes(this.SUMMER_START) && season !== this.SUMMER)
       {
         //console.log("Start summer: " + date)
         season = this.SUMMER;
       }
-      else if (date.startsWith(this.FALL_START) && season != this.FALL)
+      else if (date.includes(this.FALL_START) && season !== this.FALL)
       {
         //console.log("Start fall: " + date)
         season = this.FALL;

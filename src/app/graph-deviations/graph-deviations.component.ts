@@ -347,7 +347,7 @@ export class GraphDeviationsComponent implements AfterViewInit
 
   load90yrAnomalyDurations(): void
   {
-    this.weatherDataService.computeAnomalyDurations(this.threshold, '1/1/1935', '3/18/2025');
+    this.weatherDataService.computeAnomalyDurations(this.threshold, '1935-1-1', '2025-3-18');
     this.weatherDataService.computeAnomalyDurationDistribution(this.weatherDataService.anomalyLen90.anomalies);
     // These have already been scoped to go out to the maximum
 
@@ -363,8 +363,8 @@ export class GraphDeviationsComponent implements AfterViewInit
 
   load30yrAnomalyDurations(): void
   {
-    let startDates: string[] = ['1/1/1935', '1/1/1965', '1/1/1995'];
-    let endDates: string[] = ['1/1/1965', '1/1/1995', '1/1/2025'];
+    let startDates: string[] = ['1935-1-1', '1965-1-1', '1995-1-1'];
+    let endDates: string[] = ['1965-1-1', '1995-1-1', '2025-1-1'];
     this.weatherDataService.getAnomalyDistributions(this.threshold, startDates, endDates);
     this.generateDeviationChart();
     let upper: number = this.findIndexOfLastY2D(this.weatherDataService.positiveAnomalyDistributions, 1);
@@ -382,7 +382,7 @@ export class GraphDeviationsComponent implements AfterViewInit
 
   load90yrAnomalyDurationsBySeason(): void
   {
-    this.weatherDataService.computeAnomalyDurations(this.threshold, '1/1/1935', '3/18/2025');
+    this.weatherDataService.computeAnomalyDurations(this.threshold, '1935-1-1', '2025-3-18');
     this.weatherDataService.computeAnomalyDurationDistribution(this.weatherDataService.anomalyLen90.anomalies);
     this.generateDeviationChart();
     let upper: number = this.findIndexOfLastY2D(this.weatherDataService.positiveAnomalyDistributionSeason, 1);
@@ -403,8 +403,8 @@ export class GraphDeviationsComponent implements AfterViewInit
 
   load30yrAnomalyDurationsBySeason(): void
   {
-    let startDates: string[] = ['1/1/1935', '1/1/1965', '1/1/1995'];
-    let endDates: string[] = ['1/1/1965', '1/1/1995', '1/1/2025'];
+    let startDates: string[] = ['1935-1-1', '1965-1-1', '1995-1-1'];
+    let endDates: string[] = ['1965-1-1', '1995-1-1', '2025-1-1'];
     this.weatherDataService.getAnomalyDistributionsBySeason(this.threshold, startDates, endDates);
     this.generateDeviationChart();
     let upper: number = 0;

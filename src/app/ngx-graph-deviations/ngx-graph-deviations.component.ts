@@ -144,7 +144,7 @@ export class NgxGraphDeviationsComponent {
     for ( let m: number = 0; m < 9; m++)
     {
       //console.log("Compute deviations from " + this.startIndex + " to " + this.numberOfHours)
-      this.startIndex = this.weatherDataService.getIndexFromDate("1/1/" + startYear.toString());
+      this.startIndex = this.weatherDataService.getIndexFromDate(startYear.toString() + '-1-1');
       this.weatherDataService.getDeviations(this.startIndex, this.numberOfHours, m);
       startYear = startYear + 10;
       //this.numberOfHours = this.numberOfHours + this.period;
@@ -254,7 +254,7 @@ export class NgxGraphDeviationsComponent {
       ngxSeries.series = ngxSeriesArray[i].series.slice();
       copy.push(ngxSeries);
     }
-    // Wathc for NaNs
+    // Watch for NaNs
     let lastValue: number = 0;
     for (let i: number = 0; i < copy.length; i++)
     {
@@ -601,9 +601,29 @@ export class NgxGraphDeviationsComponent {
   loadNYearVariances(isTemperature: boolean): void
   {
     this.weatherDataService.computeSeasonalRunningMeanVariances(this.noOfYears);
-    const colorsSubset: string[] = this.weatherDataService.COLORS.slice(this.weatherDataService.WIN);
-    const labelSubset: string[] = this.weatherDataService.LABELS.slice(this.weatherDataService.WIN);
-    this.initializeAverageArrays(5, colorsSubset, labelSubset, this.weatherDataService.seasonalRunningMeanVariances, isTemperature);
+    for(let i: number = 0; i < 5; i++)
+    {
+      let fitData: MonthlyAverage[] = this.weatherDataService.computeBestFit(this.weatherDataService.seasonalRunningMeanVariances[i].averages, true);
+      let monSeries: MonthlySeries = {
+        averages: fitData,
+        month: 5 + i
+      }
+      this.weatherDataService.seasonalRunningMeanVariances.push(monSeries);
+    }
+
+    let colorsSubset: string[] = this.weatherDataService.COLORS.slice(this.weatherDataService.WIN, (this.weatherDataService.WIN + 5));
+    colorsSubset.push('rgb(0, 200, 255)');
+    colorsSubset.push('rgb(0, 220, 50)');
+    colorsSubset.push('rgb(255, 150, 0)');
+    colorsSubset.push('rgb(150, 100, 0)'); 
+    colorsSubset.push('rgb(0, 0, 0)');
+    let labelSubset: string[] = this.weatherDataService.LABELS.slice(this.weatherDataService.WIN, (this.weatherDataService.WIN + 5));
+    labelSubset.push('Win Fit');
+    labelSubset.push('Spr Fit');
+    labelSubset.push('Sum Fit');
+    labelSubset.push('Aut Fit'); 
+    labelSubset.push('Ann Fit');
+    this.initializeAverageArrays(10, colorsSubset, labelSubset, this.weatherDataService.seasonalRunningMeanVariances, isTemperature);
     this.xAxisLabel = 'Period';
     this.yAxisLabel = isTemperature ? 'Temperature Standard Deviation' : 'Wind Speed Standard Deviation';
     this.cdr.detectChanges();
@@ -657,7 +677,7 @@ export class NgxGraphDeviationsComponent {
 
   load90yrAnomalyDurations(): void
   {
-    this.weatherDataService.computeAnomalyDurations(this.threshold, '1/1/1935', '3/18/2025');
+    this.weatherDataService.computeAnomalyDurations(this.threshold, '1935-1-1', '2025-3-18');
     this.weatherDataService.computeAnomalyDurationDistribution(this.weatherDataService.anomalyLen90.anomalies);
     // These have already been scoped to go out to the maximum
 
@@ -685,8 +705,8 @@ export class NgxGraphDeviationsComponent {
 
   load30yrAnomalyDurations(): void
   {
-    let startDates: string[] = ['1/1/1935', '1/1/1965', '1/1/1995'];
-    let endDates: string[] = ['1/1/1965', '1/1/1995', '1/1/2025'];
+    let startDates: string[] = ['1935-1-1', '1965-1-1', '1995-1-1'];
+    let endDates: string[] = ['1965-1-1', '1995-1-1', '2025-1-1'];
     this.weatherDataService.getAnomalyDistributions(this.threshold, startDates, endDates);
     let upper: number = this.findIndexOfLastY2D(this.weatherDataService.positiveAnomalyDistributions, 1);
     let upperN: number = this.findIndexOfLastY2D(this.weatherDataService.negativeAnomalyDistributions, 1);
@@ -719,7 +739,7 @@ export class NgxGraphDeviationsComponent {
 
   load90yrAnomalyDurationsBySeason(): void
   {
-    this.weatherDataService.computeAnomalyDurations(this.threshold, '1/1/1935', '3/18/2025');
+    this.weatherDataService.computeAnomalyDurations(this.threshold, '1935-1-1', '2025-3-18');
     this.weatherDataService.computeAnomalyDurationDistribution(this.weatherDataService.anomalyLen90.anomalies);
     let upper: number = this.findIndexOfLastY2D(this.weatherDataService.positiveAnomalyDistributionSeason, 1);
     let upperN: number = this.findIndexOfLastY2D(this.weatherDataService.negativeAnomalyDistributionSeason, 1);
@@ -755,8 +775,8 @@ export class NgxGraphDeviationsComponent {
 
   load30yrAnomalyDurationsBySeason(): void
   {
-    let startDates: string[] = ['1/1/1935', '1/1/1965', '1/1/1995'];
-    let endDates: string[] = ['1/1/1965', '1/1/1995', '1/1/2025'];
+    let startDates: string[] = ['1935-1-1', '1965-1-1', '1995-1-1'];
+    let endDates: string[] = ['1965-1-1', '1995-1-1', '2025-1-1'];
     this.weatherDataService.getAnomalyDistributionsBySeason(this.threshold, startDates, endDates);
     let upper: number = 0;
     //console.log ('Upper: ' + upper + ' Upper Range: ' + this.upperRange)
@@ -983,6 +1003,10 @@ export class NgxGraphDeviationsComponent {
         {
           this.toggleAverageSeries(this.weatherDataService.LABELS[12 + i], i);
         }
+        for (let i: number = 1; i < 5; i++)
+        {
+          this.toggleAverageSeries(this.weatherDataService.LABELS[29 + i], i + 5);
+        }
       }
       else if (selectedValue === this.weatherDataService.PLOT_MONTHLY_MEAN_WINDS)
       {
@@ -1051,7 +1075,11 @@ export class NgxGraphDeviationsComponent {
       this.loadNYearVariances(true);
       for (let i: number = 1; i < 5; i++)
       {
-        this.toggleAverageSeries(this.weatherDataService.LABELS[i], i);
+        this.toggleAverageSeries(this.weatherDataService.LABELS[i + 12], i);
+      }
+      for (let i: number = 1; i < 5; i++)
+      {
+        this.toggleAverageSeries(this.weatherDataService.LABELS[i + 29], i + 5);
       }
       return;
     }
