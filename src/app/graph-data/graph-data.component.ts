@@ -194,7 +194,9 @@ export class GraphDataComponent implements AfterViewInit{
                     map((entry) => ({ ...entry })); // Create a shallow copy of each object
     for (let i: number = 0; i < this.weatherDataService.weatherField.length; i++)
     {
-      this.weatherDataService.weatherField[i].value = this.weatherDataService.weatherField[i].value - this.offset;
+      this.weatherDataService.weatherField[i].value = (isNaN(this.weatherDataService.weatherField[i].value) ? 
+              this.weatherDataService.getSeasonalNormal(this.weatherDataService.weatherField[i].date) - this.offset : 
+              this.weatherDataService.weatherField[i].value - this.offset);
     }
 
     console.log("Size of weatherData: " + this.weatherDataService.weatherField.length);
@@ -480,7 +482,9 @@ export class GraphDataComponent implements AfterViewInit{
     {
       for (let i: number = 0; i < this.weatherDataService.weatherField.length; i++)
       {
-        this.weatherDataService.weatherField[i].value = this.weatherDataService.weatherField[i].value - this.offset;
+        this.weatherDataService.weatherField[i].value = (isNaN(this.weatherDataService.weatherField[i].value) ? 
+              this.weatherDataService.getSeasonalNormal(this.weatherDataService.weatherField[i].date) - this.offset : 
+              this.weatherDataService.weatherField[i].value - this.offset);
       }
       return;
     }
@@ -492,6 +496,7 @@ export class GraphDataComponent implements AfterViewInit{
       for (let i: number = 0; i < length; i++)
       {
         this.weatherDataService.weatherField[i].value = this.weatherDataService.tempAnomalies[this.startIndex + i].value;
+        if (isNaN(this.weatherDataService.weatherField[i].value)) this.weatherDataService.weatherField[i].value = 0;
       }
     }
   }

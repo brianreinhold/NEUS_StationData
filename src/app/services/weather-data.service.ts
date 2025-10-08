@@ -83,7 +83,7 @@ export interface PersistentAnomalies
 export const daysToStartOfMonth: number[] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
 export const daysPerMonth: number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 export const daysToStartOfSeason: number[] = [354, 82, 158, 220];
-export let MSMTS_PER_DAY: number = 2;
+export let MSMTS_PER_DAY: number = 1;
 
 
 @Injectable({
@@ -96,10 +96,10 @@ export class WeatherDataService {
   // Spring: Mar 23 - Jun 6   
   // Summer: Jun 7 - Sept 7   92
   // Fall: Sept 8 - Dec 19
-  readonly WINTER_START: string = "-12-20";// "-12-3" //"-12-20"
-  readonly SPRING_START: string = "-03-23"; // "-3-15" //"-3-23"
-  readonly SUMMER_START: string = "-06-07"; // "-6-5" //"-6-7"
-  readonly FALL_START: string = "-09-17"; // "-9-17" //"-9-8"
+  readonly WINTER_START: string = "-12-20";// "-12-03" //"-12-20"
+  readonly SPRING_START: string = "-03-23"; // "-03-15" //"-03-23"
+  readonly SUMMER_START: string = "-06-07"; // "-06-05" //"-06-07"
+  readonly FALL_START: string = "-09-17"; // "-09-17" //"-09-08"
 
   // Seasons codes used in hourly data
   readonly WINTER: number = 0;    // Effectively makes it a 'const'
@@ -289,6 +289,19 @@ export class WeatherDataService {
     'Ann Fit'
   ]
 
+  readonly PERIODS: string[] = [
+    '1935-1944',
+    '1945-1954',
+    '1955-1964',
+    '1965-1974',
+    '1975-1984',
+    '1985-1994',
+    '1995-2004',
+    '2005-2014',
+    '2015-2024',
+    '2025-'
+  ]
+
   rawCsvData: CsvData[] = [];  // raw data untrended imported from the cvs file
   tempField: FieldData[] = [];  // This is the raw temperature data with a deterending option applied. There may be no deterending.
   tempAnomalies: FieldData[] = []; // This is the raw tempereature data with the 90-year seasonal cycle removed
@@ -360,6 +373,7 @@ export class WeatherDataService {
   fileName: string = '';
   detrended: boolean = false;
   useMaxMin: boolean = false;
+  missing: number[] = new Array(10).fill(0);
 
   constructor() 
   {
@@ -422,6 +436,7 @@ export class WeatherDataService {
       if (file.name.includes('.csv'))
       {
         this.fileName = file.name;
+        let period: number = 0;
         rows.forEach((row:string, index:number) => 
         {
           // index > 0 to skip file info row
@@ -429,6 +444,11 @@ export class WeatherDataService {
           if (index > 1 && row.length > 0) 
           {
             const columns: string[] = row.replaceAll('"', '').split(',');
+            if (row.includes('/'))
+            {
+              console.log ("File has incorrect format ");
+              return;
+            }
             const data: CsvData = 
             {
               date: columns[0],
@@ -456,6 +476,15 @@ export class WeatherDataService {
             //   // Damn inconsistent file formats .... Takes out the leading 0's
             //   date = Number(parsedDate[1]).toString() + "/" + Number(parsedDate[2]).toString() + "/" + parsedDate[0];
             // }
+            if (columns[0].includes('1945-01-01'))period = period + 1;
+            if (columns[0].includes('1955-01-01'))period = period + 1;
+            if (columns[0].includes('1965-01-01'))period = period + 1;
+            if (columns[0].includes('1975-01-01'))period = period + 1;
+            if (columns[0].includes('1985-01-01'))period = period + 1;
+            if (columns[0].includes('1995-01-01'))period = period + 1;
+            if (columns[0].includes('2005-01-01'))period = period + 1;
+            if (columns[0].includes('2015-01-01'))period = period + 1;
+            if (columns[0].includes('2025-01-01'))period = period + 1;
             if (this.useMaxMin)
             {
               MSMTS_PER_DAY = 2;
@@ -473,6 +502,15 @@ export class WeatherDataService {
                 season: 0
               }
               this.tempField.push(tempData2);
+              // Count missing
+              if (isNaN(data.minTemp))
+              {
+                this.missing[period]++; 
+              }
+              if (isNaN(data.maxTemp))
+              {
+                this.missing[period]++; 
+              }
             }
             else
             {
@@ -484,10 +522,19 @@ export class WeatherDataService {
                 season: 0
               }
               this.tempField.push(tempData);
+              // Count missing
+              if (isNaN((data.maxTemp + data.minTemp)))
+              {
+                this.missing[period]++;
+              }
             }
           }
         });
         console.log(`Weather Data Loaded. ${this.rawCsvData.length} days loaded.`);
+        for (let i: number = 0; i < 10; i++)
+        {
+          console.log("Amount of missing data for " + this.PERIODS[i] + ": " + this.missing[i]);
+        }
       }
   
       reader.onerror = (error) => 
@@ -1785,6 +1832,12 @@ export class WeatherDataService {
     // reset 
     this.seasonalTemp90Done = false;    // Force a re-do now using detrended data
     this.monthlySeries = [];  // Force a redo now using detrended data
+  }
+
+  getSeasonalNormal(date: string): number
+  {
+    let dates: string[] = date.split('-');
+    return this.seasonalTemp90[daysToStartOfMonth[Number(dates[1]) - 1] + Number(dates[2]) - 1].value;
   }
 
   // removeTrend()

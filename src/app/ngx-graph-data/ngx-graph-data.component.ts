@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component, DOCUMENT, Inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { FieldData, MSMTS_PER_DAY, WeatherDataService } from '../services/weather-data.service';
+import { daysToStartOfMonth, FieldData, MSMTS_PER_DAY, WeatherDataService } from '../services/weather-data.service';
 import { FormsModule } from '@angular/forms';
 
 import { NgxChartsModule } from '@swimlane/ngx-charts';
@@ -159,27 +159,6 @@ export class NgxGraphDataComponent
   generateChart(newData: FieldData[])
   {
     console.log("startIndex: " + this.startIndex + " endIndex: " + this.endIndex);
-    // if (this.dataType === this.weatherDataService.RAW_DATA_WIND ||
-    //     this.dataType === this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE_WIND)
-    // {
-    //   console.log("Line data plot")
-    //   this.chartData = [];
-    //   this.lineData = [];
-    //   this.lineData = [
-    //     {
-    //       name: this.getHeader(),
-    //       series: newData.map(entry => ({
-    //         name: entry.date,
-    //         value: entry.value
-    //       }))
-    //     }
-    //   ];
-    //   this.customWindColors = this.chartData.map(point => ({
-    //     name: point.name,
-    //     value: 'rgb(0, 100, 0)'
-    //   }));
-    //   return
-    // }
     // First populate the chartData array from the newData array
     console.log("Bar data plot")
     //this.lineData = [];
@@ -189,9 +168,20 @@ export class NgxGraphDataComponent
     {
       if (this.dataType === this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE_WIND)
       {
+        this.chartData = newData.map(entry => (
+          {
+            name: entry.date,
+            value: isNaN(entry.value) ? 0 : entry.value,
+            extra: {
+              originalValue: entry.value
+            }
+          }));
+      }
+      else if (this.dataType === this.weatherDataService.REMOVE_90_YEAR_SEASONAL_CYCLE)
+      {
         this.chartData = newData.map(entry => ({
             name: entry.date,
-            value: entry.value,
+            value: isNaN(entry.value) ? 0 - this.offset : entry.value - this.offset,
             extra: {
               originalValue: entry.value
             }
@@ -199,25 +189,14 @@ export class NgxGraphDataComponent
       }
       else
       {
-        this.chartData = newData.map(entry => ({
+        this.chartData = newData.map(entry => (
+          {
             name: entry.date,
-            value: entry.value - this.offset,
+            value: isNaN(entry.value) ?  (this.weatherDataService.getSeasonalNormal(entry.date) - this.offset) : entry.value - this.offset,
             extra: {
               originalValue: entry.value
             }
           }));
-      }
-      let lastValue: number = 0;
-      for (let i: number = 0; i < this.chartData.length; i++)
-      {
-        if (Number.isNaN(this.chartData[i].value)) 
-        {
-          this.chartData[i].value = lastValue;
-        }
-        else
-        {
-          lastValue = this.chartData[i].value
-        }
       }
       this.customColors = this.chartData.map(point => ({
           name: point.name,
@@ -228,7 +207,7 @@ export class NgxGraphDataComponent
       this.cdr.detectChanges();
     }, 0);
   }
-  
+
   getYaxisLabel(): string
   {
       switch (this.dataType) 

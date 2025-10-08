@@ -402,6 +402,25 @@ export class NgxGraphDeviationsComponent {
     this.upperCount = this.findIndexOfLastY2D(this.weatherDataService.seasonalDevs, 1);
     console.log('Range:' + this.lowerCount + ' to ' + this.upperCount);
 
+    // Normalizing for missing data
+    // seasonalDevs contains 12 arrays, 0-2 are the periods, early to late, for the winter. 3 leap years early
+    //                                  3-5 are the periods, early to late, for the spring. 2 leap years
+    //                                  6-8 are the periods, early to late, for the summer. 
+    //                                  9-11 are the periods, early to late, for the fall
+    let totalPossibleObs: number = 30 * MSMTS_PER_DAY * 365 + MSMTS_PER_DAY * 8; // Account for the 8 Leap years each period
+    // 8 leap years first 30 years
+    // 8 leap years second 30 years
+    // 8 leap years last 30 years
+    let missingRatioFirstPeriod: number = 
+          (1 + (this.weatherDataService.missing[0] + 
+           this.weatherDataService.missing[1] + 
+           this.weatherDataService.missing[2]) / totalPossibleObs);
+    let missingRatioLastPeriod: number = 
+      (1 + (this.weatherDataService.missing[6] + 
+        this.weatherDataService.missing[7] + 
+        this.weatherDataService.missing[8]) / totalPossibleObs);
+    console.log("EnhancementFactor Early: " + missingRatioFirstPeriod + " Late: " + missingRatioLastPeriod);
+
     for (let i = 0; i < this.weatherDataService.seasonalDevs[0].length; i++)
     {
       let point1: Point = {x: 0, y: 0, key: 0};
@@ -409,14 +428,14 @@ export class NgxGraphDeviationsComponent {
       let y2: number = this.weatherDataService.seasonalDevs[2][i].y
       let y: number = this.weatherDataService.seasonalDevs[0][i].y
       point1.x = this.weatherDataService.seasonalDevs[0][i].x;
-      point1.y = (y2 !== 0.8 ? y2 : 0) - (y !== 0.8 ? y : 0);
-      console.log(point1);
+      point1.y = (y2 !== 0.8 ? y2 * missingRatioLastPeriod : 0) - (y !== 0.8 ? y * missingRatioFirstPeriod : 0);
+      //console.log("Late: " + y2 + " modified: " + y2 * missingRatioLastPeriod + "Early: " + y + " modified: " + y * missingRatioFirstPeriod );
       diffs[0].push(point1);
 
       y2 = this.weatherDataService.seasonalDevs[8][i].y
       y = this.weatherDataService.seasonalDevs[6][i].y
       point2.x = this.weatherDataService.seasonalDevs[6][i].x;
-      point2.y = (y2 !== 0.8 ? y2 : 0) - (y !== 0.8 ? y : 0);
+      point2.y = (y2 !== 0.8 ? y2 * missingRatioLastPeriod : 0) - (y !== 0.8 ? y * missingRatioFirstPeriod : 0);
       diffs[1].push(point2);
     }
     const labels = [
@@ -1068,7 +1087,7 @@ export class NgxGraphDeviationsComponent {
     if (this.noOfYears < 1) this.noOfYears = 1;
 	  
     if (this.dataType === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS) this.loadNYearMonthlyAverages(true);
-     if (this.dataType === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_DEVS) this.loadNYearMonthlyAverageDepartures(true);
+    if (this.dataType === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_DEVS) this.loadNYearMonthlyAverageDepartures(true);
     if (this.dataType === this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS) this.loadNYearMonthlyAverages(false);
     if (this.dataType === this.weatherDataService.PLOT_N_YEAR_VARIANCES)
     {

@@ -73,7 +73,7 @@ export class GraphDeviationsComponent implements AfterViewInit
     for ( let m: number = 0; m < 9; m++)
     {
       //console.log("Compute deviations from " + this.startIndex + " to " + this.numberOfHours)
-      this.startIndex = this.weatherDataService.getIndexFromDate("1/1/" + startYear.toString());
+      this.startIndex = this.weatherDataService.getIndexFromDate(startYear.toString() + '-01-01');
       this.weatherDataService.getDeviations(this.startIndex, this.numberOfHours, m);
       startYear = startYear + 10;
       //this.numberOfHours = this.numberOfHours + this.period;
