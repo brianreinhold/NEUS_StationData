@@ -129,6 +129,7 @@ export class WeatherDataService {
   readonly ANOMALY_AMPLITUDES: string = 'plotDeviations';
   readonly ANOMALY_AMPLITUDES_30_YR_SEASONS = 'plotSeasonalDevs30';
   readonly ANOMALY_AMPLITUDES_DIFFS_30_YRS = 'plotDevDiffs30';
+  readonly ANOMALY_AMPLITUDES_AVE_DIFFS_30_YRS = 'plotDevCumDiffs30';
   readonly PLOT_MONTHLY_MEANS: string = 'plotMonthlyMeans';
   readonly PLOT_N_YEAR_MONTHLY_MEANS: string = 'plotNyearMonthlyMeans';
   readonly PLOT_N_YEAR_MONTHLY_MEAN_DEVS: string = 'plotNyearMonthlyMeanDevs';

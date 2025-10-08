@@ -65,6 +65,7 @@ export class NgxGraphDeviationsComponent {
       { value: this.weatherDataService.ANOMALY_AMPLITUDES, label: 'Anomaly amplitude distributions over 10-year periods' },
       { value: this.weatherDataService.ANOMALY_AMPLITUDES_30_YR_SEASONS, label: '30-year Anomaly amplitude distributions by season' },
       { value: this.weatherDataService.ANOMALY_AMPLITUDES_DIFFS_30_YRS, label: 'Diffs: last 30 yrs - first 30 yrs Winter, Summer' },
+      { value: this.weatherDataService.ANOMALY_AMPLITUDES_AVE_DIFFS_30_YRS, label: 'Running mean differences: (last 30 yrs - first 30 yrs) Seasons' },
       { value: this.weatherDataService.PLOT_MONTHLY_MEANS, label: 'Mean temperature over time' },
       { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS, label: 'N-year running mean temperature over time' },
       { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_DEVS, label: 'N-year running mean temperature departure over time' },
@@ -171,7 +172,8 @@ export class NgxGraphDeviationsComponent {
                                           + (-this.weatherDataService.deviationRange + this.upperCount) + ' °F';
     }
     if (this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_30_YR_SEASONS ||
-        this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_DIFFS_30_YRS )
+        this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_DIFFS_30_YRS ||
+        this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_AVE_DIFFS_30_YRS )
     {
       return 'Anomaly Amplitudes from ' + (-this.weatherDataService.deviationRange + this.lowerCount) + '°F to ' + 
                                           + (-this.weatherDataService.deviationRange + this.upperCount) + ' °F';
@@ -307,7 +309,8 @@ export class NgxGraphDeviationsComponent {
   // return just x. Its not exact, but its close.
   yAxisTickFormatting = (val: number): string => 
     {
-      if (this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_DIFFS_30_YRS) return val.toLocaleString();
+      if (this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_DIFFS_30_YRS || 
+          this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_AVE_DIFFS_30_YRS) return val.toLocaleString();
       let actVal: number =  Math.pow(10, val);  // Undo the log value
       let frac: number = actVal - Math.floor(actVal);
       if (frac <= 0.1) actVal = actVal - frac;
@@ -321,6 +324,7 @@ export class NgxGraphDeviationsComponent {
     {
       if(this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES || 
          this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_DIFFS_30_YRS ||
+         this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_AVE_DIFFS_30_YRS ||
          this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_30_YR_SEASONS)
       {
         let centigrade: string = (value * 5 / 9).toFixed(1);
@@ -392,7 +396,7 @@ export class NgxGraphDeviationsComponent {
   loadAnomalyAmplitudesDifferences(): void
   {
     this.weatherDataService.getSeasonal30YrDeviations();
-    let diffs: Point[][] = Array.from({ length: 2 }, () => []);
+    let diffs: Point[][] = Array.from({ length: 5 }, () => []);
 
     // This method finds the greatest negative anomaly that has at least one occurance in the entire set of arrays
     // That value will be the start of the x-axis
@@ -425,6 +429,7 @@ export class NgxGraphDeviationsComponent {
     {
       let point1: Point = {x: 0, y: 0, key: 0};
       let point2: Point = {x: 0, y: 0, key: 0};
+      // Winter
       let y2: number = this.weatherDataService.seasonalDevs[2][i].y
       let y: number = this.weatherDataService.seasonalDevs[0][i].y
       point1.x = this.weatherDataService.seasonalDevs[0][i].x;
@@ -432,21 +437,46 @@ export class NgxGraphDeviationsComponent {
       //console.log("Late: " + y2 + " modified: " + y2 * missingRatioLastPeriod + "Early: " + y + " modified: " + y * missingRatioFirstPeriod );
       diffs[0].push(point1);
 
+      // Summer
       y2 = this.weatherDataService.seasonalDevs[8][i].y
       y = this.weatherDataService.seasonalDevs[6][i].y
       point2.x = this.weatherDataService.seasonalDevs[6][i].x;
       point2.y = (y2 !== 0.8 ? y2 * missingRatioLastPeriod : 0) - (y !== 0.8 ? y * missingRatioFirstPeriod : 0);
       diffs[1].push(point2);
+
+      let point3: Point = {x: 0, y: 0, key: 0};
+      let point4: Point = {x: 0, y: 0, key: 0};
+      // Spring
+      y2 = this.weatherDataService.seasonalDevs[5][i].y
+      y = this.weatherDataService.seasonalDevs[3][i].y
+      point3.x = this.weatherDataService.seasonalDevs[5][i].x;
+      point3.y = (y2 !== 0.8 ? y2 * missingRatioLastPeriod : 0) - (y !== 0.8 ? y * missingRatioFirstPeriod : 0);
+      diffs[2].push(point3);
+
+      // Fall
+      y2 = this.weatherDataService.seasonalDevs[11][i].y
+      y = this.weatherDataService.seasonalDevs[9][i].y
+      point4.x = this.weatherDataService.seasonalDevs[11][i].x;
+      point4.y = (y2 !== 0.8 ? y2 * missingRatioLastPeriod : 0) - (y !== 0.8 ? y * missingRatioFirstPeriod : 0);
+      diffs[3].push(point4);
+
+      let point5:  Point = {x: this.weatherDataService.seasonalDevs[11][i].x, y: 0, key: 0};
+
+      diffs[4].push(point5)
     }
     const labels = [
       'Winter (1995-2025) - (1935-1965)', 'Summer (1995-2025) - (1935-1965)', 
+      'Spring (1995-2025) - (1935-1965)', 'Fall (1995-2025) - (1935-1965)',
+      '0-axis'
     ];
 
     const colors = [
-      'rgb(0, 0, 150)', 'rgb(255, 50, 0)'
+      'rgb(0, 0, 150)', 'rgb(255, 50, 0)',
+      'rgb(0, 150, 0)', 'rgb(200, 120, 0)',
+      'rgb(0, 0, 0)'
     ];
 
-    const count = 2;
+    const count = 5;
     console.log("lower: " + this.lowerCount + " upper: " + this.upperCount);
     // Do only if the original arrays have not been populated. Create both the original and
     // filtered which at the start will be the same. Once created, we work on just the filtered arrays
@@ -471,6 +501,141 @@ export class NgxGraphDeviationsComponent {
     this.xAxisLabel = 'Anomaly Amplitude °F';
     this.yAxisLabel = 'Difference: Last 30 yrs - First 30 yrs';
     this.cdr.detectChanges();
+  }
+
+  loadAnomalyAmplitudesCumulativeDifferences(): void
+  {
+    this.weatherDataService.getSeasonal30YrDeviations();
+    let diffs: Point[][] = Array.from({ length: 5 }, () => []);
+
+    // This method finds the greatest negative anomaly that has at least one occurance in the entire set of arrays
+    // That value will be the start of the x-axis
+    this.lowerCount = this.findIndexOfFirstY2D(this.weatherDataService.seasonalDevs, 1);
+    // This method finds the greatest postive anomaly that has at least one occurance in the entire set of arrays
+    // That value will be the end of the x-axis.
+    this.upperCount = this.findIndexOfLastY2D(this.weatherDataService.seasonalDevs, 1);
+    console.log('Range:' + this.lowerCount + ' to ' + this.upperCount);
+
+    // seasonalDevs contains 12 arrays, 0-2 are the periods, early to late, for the winter. 3 leap years early
+    //                                  3-5 are the periods, early to late, for the spring. 2 leap years
+    //                                  6-8 are the periods, early to late, for the summer. 
+    //                                  9-11 are the periods, early to late, for the fall
+    let totalPossibleObs: number = 30 * MSMTS_PER_DAY * 365 + MSMTS_PER_DAY * 8; // Account for the 8 Leap years each period
+    // 8 leap years first 30 years
+    // 8 leap years second 30 years
+    // 8 leap years last 30 years
+    let missingRatioFirstPeriod: number = 
+          (1 + (this.weatherDataService.missing[0] + 
+           this.weatherDataService.missing[1] + 
+           this.weatherDataService.missing[2]) / totalPossibleObs);
+    let missingRatioLastPeriod: number = 
+      (1 + (this.weatherDataService.missing[6] + 
+        this.weatherDataService.missing[7] + 
+        this.weatherDataService.missing[8]) / totalPossibleObs);
+    console.log("EnhancementFactor Early: " + missingRatioFirstPeriod + " Late: " + missingRatioLastPeriod);
+    for (let i = 0; i < this.weatherDataService.seasonalDevs[0].length; i++)
+    {
+      let point1: Point = {x: 0, y: 0, key: 0};
+      let point2: Point = {x: 0, y: 0, key: 0};
+      // Winter
+      let y2: number = this.weatherDataService.seasonalDevs[2][i].y
+      let y: number = this.weatherDataService.seasonalDevs[0][i].y
+      point1.x = this.weatherDataService.seasonalDevs[0][i].x;
+      point1.y = (y2 !== 0.8 ? y2 * missingRatioLastPeriod : 0) - (y !== 0.8 ? y * missingRatioFirstPeriod : 0);
+      //console.log("Late: " + y2 + " modified: " + y2 * missingRatioLastPeriod + "Early: " + y + " modified: " + y * missingRatioFirstPeriod );
+      diffs[0].push(point1);
+
+      // Summer
+      y2 = this.weatherDataService.seasonalDevs[8][i].y
+      y = this.weatherDataService.seasonalDevs[6][i].y
+      point2.x = this.weatherDataService.seasonalDevs[6][i].x;
+      point2.y = (y2 !== 0.8 ? y2 * missingRatioLastPeriod : 0) - (y !== 0.8 ? y * missingRatioFirstPeriod : 0);
+      diffs[1].push(point2);
+
+      let point3: Point = {x: 0, y: 0, key: 0};
+      let point4: Point = {x: 0, y: 0, key: 0};
+      // Spring
+      y2 = this.weatherDataService.seasonalDevs[5][i].y
+      y = this.weatherDataService.seasonalDevs[3][i].y
+      point3.x = this.weatherDataService.seasonalDevs[5][i].x;
+      point3.y = (y2 !== 0.8 ? y2 * missingRatioLastPeriod : 0) - (y !== 0.8 ? y * missingRatioFirstPeriod : 0);
+      diffs[2].push(point3);
+
+      // Fall
+      y2 = this.weatherDataService.seasonalDevs[11][i].y
+      y = this.weatherDataService.seasonalDevs[9][i].y
+      point4.x = this.weatherDataService.seasonalDevs[11][i].x;
+      point4.y = (y2 !== 0.8 ? y2 * missingRatioLastPeriod : 0) - (y !== 0.8 ? y * missingRatioFirstPeriod : 0);
+      diffs[3].push(point4);
+
+      let point5:  Point = {x: this.weatherDataService.seasonalDevs[11][i].x, y: 0, key: 0};
+
+      diffs[4].push(point5)
+    }
+    for (let i: number = 0; i < 4; i++)
+    {
+      this.doRunningAverage(diffs[i], 5);
+    }
+    const labels = [
+      'Winter (1995-2025) - (1935-1965)', 'Summer (1995-2025) - (1935-1965)', 
+      'Spring (1995-2025) - (1935-1965)', 'Fall (1995-2025) - (1935-1965)',
+      '0-axis'
+    ];
+
+    const colors = [
+      'rgb(0, 0, 150)', 'rgb(255, 50, 0)',
+      'rgb(0, 150, 0)', 'rgb(200, 120, 0)',
+      'rgb(0, 0, 0)'
+    ];
+
+    const count = 5;
+    console.log("lower: " + this.lowerCount + " upper: " + this.upperCount);
+    // Do only if the original arrays have not been populated. Create both the original and
+    // filtered which at the start will be the same. Once created, we work on just the filtered arrays
+    if (this.deviationLineData.length === 0)
+    {
+      this.deviationLineData = Array.from({ length: count }, (_, i) =>
+          this.convertDeviationSeries(
+            labels[i],
+            diffs[i].slice(this.lowerCount, this.upperCount)
+          )
+        );
+      // Copy the deviation array into the filtered array
+      this.deviationLineDataFiltered = this.copyDeviationArray(this.deviationLineData);
+
+      this.deviationCustomColors = Array.from({ length: count }, (_, i) => ({
+          name: labels[i],
+          value: colors[i],
+          enabled: true
+        }));
+      this.deviationCustomColorsFiltered = this.deviationCustomColors.slice();
+    }
+    this.xAxisLabel = 'Anomaly Amplitude °F';
+    this.yAxisLabel = 'Difference: Last 30 yrs - First 30 yrs';
+    this.cdr.detectChanges();
+  }
+  /**
+   * Do a running average of size x points over a Point array
+   * This is a little different. The first entry will contain 1 point, the
+   * next 2 points, etc. until size points, then all others will be size points.
+   * @param diffs The Point array
+   * @param size The number of point in the running average. Must be greater than 0
+   */
+  doRunningAverage(diffs: Point[], size: number)
+  {
+    for (let i: number = 0; i < diffs.length; i++)
+    {
+      let sum: number = 0;
+      let upper: number = i < size ? i : size - 1;
+      for (let j: number = 0; j <= upper; j++)
+      {
+        let index: number = i + j;
+        if (index >= diffs.length) continue;
+        //console.log("i: " + i + " j: " + j + " upper: " + upper + " index: " + index);
+        sum = sum + diffs[index].y
+      }
+      diffs[i].y = sum / size;
+    }
   }
 
   initializeAverageArrays(count: number, colors: string[], labels: string[], monthSeries: MonthlySeries[], isTemperature: boolean)
@@ -981,6 +1146,11 @@ export class NgxGraphDeviationsComponent {
       {
         this.deviationLineData = [];
         this.loadAnomalyAmplitudesDifferences();
+      }
+      else if (selectedValue === this.weatherDataService.ANOMALY_AMPLITUDES_AVE_DIFFS_30_YRS)
+      {
+        this.deviationLineData = [];
+        this.loadAnomalyAmplitudesCumulativeDifferences();
       }
       else if (selectedValue === this.weatherDataService.PLOT_MONTHLY_MEANS)
       {
