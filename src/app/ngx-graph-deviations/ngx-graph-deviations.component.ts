@@ -600,20 +600,7 @@ export class NgxGraphDeviationsComponent {
   loadNYearMonthlyAverages(isTemperature: boolean): void
   {
     this.weatherDataService.computeNYearRunningMeans(this.noOfYears);
-    for(let i: number = 0; i < 17; i++)
-    {
-      let fitData: MonthlyAverage[] = this.weatherDataService.computeBestFit(this.weatherDataService.monthlyRunningMeanSeries[i].averages, true);
-      let monSeries: MonthlySeries = {
-        averages: fitData,
-        month: 17 + i
-      }
-      this.weatherDataService.monthlyRunningMeanSeries.push(monSeries);
-    }
-    this.initializeAverageArrays(34, this.weatherDataService.COLORS, this.weatherDataService.LABELS, 
-        this.weatherDataService.monthlyRunningMeanSeries, isTemperature);
-    this.xAxisLabel = 'Period';
-    this.yAxisLabel = isTemperature ? 'Temperature' : 'Wind Speed';
-    this.cdr.detectChanges();
+    this.plotAverageArrays(this.weatherDataService.monthlyRunningMeanSeries, isTemperature);
   }
 
   loadNYearMonthlyAverageDepartures(isTemperature: boolean): void
@@ -632,18 +619,24 @@ export class NgxGraphDeviationsComponent {
       };
       monthlyAveDevSeries.push(monthlyAveDev);
     }
+    this.plotAverageArrays(monthlyAveDevSeries, isTemperature);
+  }
 
+  plotAverageArrays(monthlyAveSeries: MonthlySeries[], isTemperature: boolean)
+  {
+    // Compute the best fit curves for the first 17 series and add them to the end of our array of MonthlySeries structs
     for(let i: number = 0; i < 17; i++)
     {
-      let fitData: MonthlyAverage[] = this.weatherDataService.computeBestFit(monthlyAveDevSeries[i].averages, true);
+      let fitData: MonthlyAverage[] = this.weatherDataService.computeBestFit(monthlyAveSeries[i].averages, true);
       let monSeries: MonthlySeries = {
         averages: fitData,
         month: 17 + i
       }
-      monthlyAveDevSeries.push(monSeries);
+      monthlyAveSeries.push(monSeries);
     }
+    // Now we graph
     this.initializeAverageArrays(34, this.weatherDataService.COLORS, this.weatherDataService.LABELS, 
-        monthlyAveDevSeries, isTemperature);
+        monthlyAveSeries, isTemperature);
     this.xAxisLabel = 'Period';
     this.yAxisLabel = isTemperature ? 'Temperature' : 'Wind Speed';
     this.cdr.detectChanges();
@@ -682,32 +675,7 @@ export class NgxGraphDeviationsComponent {
   loadNYearVariances(isTemperature: boolean): void
   {
     this.weatherDataService.computeSeasonalRunningMeanVariances(this.noOfYears);
-    for(let i: number = 0; i < 5; i++)
-    {
-      let fitData: MonthlyAverage[] = this.weatherDataService.computeBestFit(this.weatherDataService.seasonalRunningMeanVariances[i].averages, true);
-      let monSeries: MonthlySeries = {
-        averages: fitData,
-        month: 5 + i
-      }
-      this.weatherDataService.seasonalRunningMeanVariances.push(monSeries);
-    }
-
-    let colorsSubset: string[] = this.weatherDataService.COLORS.slice(this.weatherDataService.WIN, (this.weatherDataService.WIN + 5));
-    colorsSubset.push('rgb(0, 200, 255)');
-    colorsSubset.push('rgb(0, 220, 50)');
-    colorsSubset.push('rgb(255, 150, 0)');
-    colorsSubset.push('rgb(150, 100, 0)'); 
-    colorsSubset.push('rgb(0, 0, 0)');
-    let labelSubset: string[] = this.weatherDataService.LABELS.slice(this.weatherDataService.WIN, (this.weatherDataService.WIN + 5));
-    labelSubset.push('Win Fit');
-    labelSubset.push('Spr Fit');
-    labelSubset.push('Sum Fit');
-    labelSubset.push('Aut Fit'); 
-    labelSubset.push('Ann Fit');
-    this.initializeAverageArrays(10, colorsSubset, labelSubset, this.weatherDataService.seasonalRunningMeanVariances, isTemperature);
-    this.xAxisLabel = 'Period';
-    this.yAxisLabel = isTemperature ? 'Temperature Standard Deviation' : 'Wind Speed Standard Deviation';
-    this.cdr.detectChanges();
+    this.plotVarianceArrays(this.weatherDataService.seasonalRunningMeanVariances, isTemperature);
   }
 
   loadNYearVarianceDevs(isTemperature: boolean): void
@@ -725,7 +693,11 @@ export class NgxGraphDeviationsComponent {
       };
       monthlyAveDevSeries.push(monthlyAveDev);
     }
+    this.plotVarianceArrays(monthlyAveDevSeries, isTemperature);
+  }
 
+  plotVarianceArrays(monthlyAveDevSeries: MonthlySeries[], isTemperature: boolean)
+  {
     for(let i: number = 0; i < 5; i++)
     {
       let fitData: MonthlyAverage[] = this.weatherDataService.computeBestFit(monthlyAveDevSeries[i].averages, true);
@@ -735,7 +707,6 @@ export class NgxGraphDeviationsComponent {
       }
       monthlyAveDevSeries.push(monSeries);
     }
-
     let colorsSubset: string[] = this.weatherDataService.COLORS.slice(this.weatherDataService.WIN, (this.weatherDataService.WIN + 5));
     colorsSubset.push('rgb(0, 200, 255)');
     colorsSubset.push('rgb(0, 220, 50)');
