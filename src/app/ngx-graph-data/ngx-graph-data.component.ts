@@ -257,7 +257,7 @@ export class NgxGraphDataComponent
 
   exportChartAsSVG() 
   {
-    let filename: string = this.getHeader() + ".svg";
+    let filename: string = this.getHeader() + " for_station " + this.weatherDataService.stationName + ".svg";
     setTimeout(() => 
       {
         const chartContainer = document.querySelector('.chart-container');

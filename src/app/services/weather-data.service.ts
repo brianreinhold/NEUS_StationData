@@ -92,10 +92,10 @@ export let MSMTS_PER_DAY: number = 1;
 export class WeatherDataService {
 
   // Seasons definitions:
-  // Winter: Dec 20 - Mar 22  92
-  // Spring: Mar 23 - Jun 6   
-  // Summer: Jun 7 - Sept 7   92
-  // Fall: Sept 8 - Dec 19
+  // Winter: Dec 20 - Mar 22  93-94 days
+  // Spring: Mar 23 - Jun 6   76 days
+  // Summer: Jun 7 - Sept 16  102 days
+  // Fall: Sept 17 - Dec 19  94 daya
   readonly WINTER_START: string = "-12-20";// "-12-03" //"-12-20"
   readonly SPRING_START: string = "-03-23"; // "-03-15" //"-03-23"
   readonly SUMMER_START: string = "-06-07"; // "-06-05" //"-06-07"
@@ -128,12 +128,12 @@ export class WeatherDataService {
 
   readonly ANOMALY_AMPLITUDES: string = 'plotDeviations';
   readonly ANOMALY_AMPLITUDES_30_YR_SEASONS = 'plotSeasonalDevs30';
-  readonly ANOMALY_AMPLITUDES_DIFFS_30_YRS = 'plotDevDiffs30';
-  readonly ANOMALY_AMPLITUDES_AVE_DIFFS_30_YRS = 'plotDevCumDiffs30';
+  readonly ANOMALY_AMPLITUDES_AVE_DIFFS_30_YRS = 'plotDevAveDiffs30';
   readonly PLOT_MONTHLY_MEANS: string = 'plotMonthlyMeans';
   readonly PLOT_N_YEAR_MONTHLY_MEANS: string = 'plotNyearMonthlyMeans';
   readonly PLOT_N_YEAR_MONTHLY_MEAN_DEVS: string = 'plotNyearMonthlyMeanDevs';
   readonly PLOT_N_YEAR_VARIANCES: string = 'plotNyearVar';
+  readonly PLOT_N_YEAR_VARIANCE_DEVS: string = 'plotNyearVarDevs';
   readonly PLOT_MONTHLY_MEAN_WINDS: string = 'plotMonthlyMeanWinds';
   readonly PLOT_N_YEAR_MONTHLY_MEAN_WINDS: string = 'plotNyearMonthlyMeanWinds';
   readonly PLOT_N_YEAR_VARIANCES_WINDS: string = 'plotNyearVarWinds';
@@ -303,6 +303,8 @@ export class WeatherDataService {
     '2025-'
   ]
 
+  stationName: string = "";
+
   rawCsvData: CsvData[] = [];  // raw data untrended imported from the cvs file
   tempField: FieldData[] = [];  // This is the raw temperature data with a deterending option applied. There may be no deterending.
   tempAnomalies: FieldData[] = []; // This is the raw tempereature data with the 90-year seasonal cycle removed
@@ -427,6 +429,8 @@ export class WeatherDataService {
    */
   async loadCSVFileFromUserSelection(file: File): Promise<void> 
   {
+    this.stationName = file.name.replace('.csv', '');
+    console.log(this.stationName);
     try 
     {
       const reader = new FileReader();
@@ -664,8 +668,11 @@ export class WeatherDataService {
     {
       const x: number = points[i].x;
       const y: number = points[i].y;
-      X.push([x * x * x, x * x, x, 1]);
-      Y.push([y]);
+      if (!isNaN(y))
+      {
+        X.push([x * x * x, x * x, x, 1]);
+        Y.push([y]);
+      }
     }
 
     const XT: number[][] = this.transpose(X);
@@ -1195,9 +1202,9 @@ export class WeatherDataService {
     let variances: MonthlyAverage[][] = [[], [], [], [], []];
     for (let year = 1935; year < (2026 - noOfYears); year++)
     {
-      let startDate: string = year.toString() + '-1-1';
+      let startDate: string = year.toString() + '-01-01';
       let startIndex: number = this.getIndexFromDate(startDate);
-      let endDate: string = (year + noOfYears).toString() + '-1-1';
+      let endDate: string = (year + noOfYears).toString() + '-01-01';
       let endIndex: number = this.getIndexFromDate(endDate);
       this.computeVariances(startIndex, endIndex);
       for (let i: number = 0; i < 5; i++)
