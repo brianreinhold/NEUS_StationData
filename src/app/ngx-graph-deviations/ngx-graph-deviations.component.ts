@@ -360,7 +360,57 @@ export class NgxGraphDeviationsComponent {
 
   loadAnomalyAmplitudesSeasons(): void
   {
+    // This populates 'this.weatherDataService.seasonalDevs'
     this.weatherDataService.getSeasonal30YrDeviations();
+
+    // Normalizing for missing data
+    // seasonalDevs contains 12 arrays, 0-2 are the periods, early to late, for the winter. 3 leap years early
+    //                                  3-5 are the periods, early to late, for the spring. 2 leap years
+    //                                  6-8 are the periods, early to late, for the summer. 
+    //                                  9-11 are the periods, early to late, for the fall
+    let totalPossibleObs: number = 30 * MSMTS_PER_DAY * 365 + MSMTS_PER_DAY * 8; // Account for the 8 Leap years each period
+    // 8 leap years first 30 years
+    // 8 leap years second 30 years
+    // 8 leap years last 30 years
+    let missingRatio: number[] = 
+      [ 
+        totalPossibleObs / (totalPossibleObs - this.weatherDataService.missing[0] - 
+          this.weatherDataService.missing[1] - 
+          this.weatherDataService.missing[2]),
+  
+        totalPossibleObs / (totalPossibleObs - this.weatherDataService.missing[3] - 
+          this.weatherDataService.missing[4] - 
+          this.weatherDataService.missing[5]),
+
+        totalPossibleObs / (totalPossibleObs - this.weatherDataService.missing[6] - 
+          this.weatherDataService.missing[7] - 
+          this.weatherDataService.missing[8])
+      ]
+    console.log("EnhancementFactor Early: " + missingRatio[0] +  " Middle: " + missingRatio[1] +  " Late: " + missingRatio[2]);
+
+    let seasonalDevs: Point[][] = Array.from({ length: 12 }, () => []);
+
+    // 0-3 are winter period 0-2, 3-5 are spring period 0-2, 6-8 are summer period 0-2, 9-11 are fall period 0-2
+    let sum: number[] = [0, 0, 0];
+    let sum2: number[] = [0, 0, 0];
+    for (let i: number = 0; i < 4; i++)  // For each season
+    {
+      for (let j: number = 0; j < 3; j++) // Do each period
+      {
+        for (let k: number = 0; k < this.weatherDataService.seasonalDevs[0].length; k++) // For all values in that series
+        {
+          let point: Point = {
+            x: this.weatherDataService.seasonalDevs[0][k].x, // x-values same for everybody
+            y: this.weatherDataService.seasonalDevs[i * 3 + j][k].y !== 0.8 ? this.weatherDataService.seasonalDevs[i * 3 + j][k].y * missingRatio[j] : 0.8
+          }
+          sum[j] = sum[j] + (point.y !== 0.8 ? point.y : 0);
+          sum2[j] = sum2[j] + (this.weatherDataService.seasonalDevs[i * 3 + j][k].y !== 0.8 ? this.weatherDataService.seasonalDevs[i * 3 + j][k].y : 0);
+          seasonalDevs[i * 3 + j].push(point);
+        }
+      }
+    }
+    console.log("Period 1: " + sum[0] + " period 2: " + sum[1] + " period 3: " + sum[2]);
+    console.log("Period 1: " + sum2[0] + " period 2: " + sum2[1] + " period 3: " + sum2[2]);
 
     // This method finds the greatest negative anomaly that has at least one occurance in the entire set of arrays
     // That value will be the start of the x-axis
@@ -389,7 +439,7 @@ export class NgxGraphDeviationsComponent {
     // filtered which at the start will be the same. Once created, we work on just the filtered arrays
     if (this.deviationLineData.length === 0)
     {
-      this.initializeDeviationArrays(labels, colors, this.weatherDataService.seasonalDevs, count);
+      this.initializeDeviationArrays(labels, colors, seasonalDevs, count);
     }
     this.xAxisLabel = 'Anomaly Amplitude °F';
     this.yAxisLabel = 'Number of Occurances';
@@ -419,13 +469,13 @@ export class NgxGraphDeviationsComponent {
     // 8 leap years second 30 years
     // 8 leap years last 30 years
     let missingRatioFirstPeriod: number = 
-          (1 + (this.weatherDataService.missing[0] + 
-           this.weatherDataService.missing[1] + 
-           this.weatherDataService.missing[2]) / totalPossibleObs);
+      totalPossibleObs / (totalPossibleObs - this.weatherDataService.missing[0] - 
+          this.weatherDataService.missing[1] - 
+          this.weatherDataService.missing[2]);
     let missingRatioLastPeriod: number = 
-      (1 + (this.weatherDataService.missing[6] + 
-        this.weatherDataService.missing[7] + 
-        this.weatherDataService.missing[8]) / totalPossibleObs);
+      totalPossibleObs / (totalPossibleObs - this.weatherDataService.missing[6] - 
+          this.weatherDataService.missing[7] - 
+          this.weatherDataService.missing[8]);
     console.log("EnhancementFactor Early: " + missingRatioFirstPeriod + " Late: " + missingRatioLastPeriod);
 
     for (let i = 0; i < this.weatherDataService.seasonalDevs[0].length; i++)

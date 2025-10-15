@@ -536,10 +536,13 @@ export class WeatherDataService {
           }
         });
         console.log(`Weather Data Loaded. ${this.rawCsvData.length} days loaded.`);
+        let sum: number = 0
         for (let i: number = 0; i < 10; i++)
         {
           console.log("Amount of missing data for " + this.PERIODS[i] + ": " + this.missing[i]);
+          sum = sum + this.missing[i];
         }
+        console.log("Total amount of missing data: " + sum + " out of " + this.rawCsvData.length);
       }
   
       reader.onerror = (error) => 

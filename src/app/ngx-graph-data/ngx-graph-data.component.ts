@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component, DOCUMENT, Inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { daysToStartOfMonth, FieldData, MSMTS_PER_DAY, WeatherDataService } from '../services/weather-data.service';
+import { FieldData, MSMTS_PER_DAY, WeatherDataService } from '../services/weather-data.service';
 import { FormsModule } from '@angular/forms';
 
 import { NgxChartsModule } from '@swimlane/ngx-charts';
@@ -63,7 +63,7 @@ export class NgxGraphDataComponent
   // since the data from the file has been loaded.
   // When the hourlyData.length is zero the html will only display the option to load the file.
   ngAfterViewInit(): void 
-  { 
+  {
     if (this.weatherDataService.tempField.length > 0) this.displayData();
   }
 
