@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { saveAs } from 'file-saver';
 
 
 export interface CsvData
@@ -49,6 +50,14 @@ export interface CubicCoefficients
   d: number; // Constant term
 }
 
+interface QuarticCoefficients {
+  a: number; // Coefficient for x^4
+  b: number; // Coefficient for x^3
+  c: number; // Coefficient for x^2
+  d: number; // Coefficient for x
+  e: number; // Constant term
+}
+
 export interface MonthlyAverage
 {
   aveValue: number;
@@ -82,7 +91,6 @@ export interface PersistentAnomalies
 
 export const daysToStartOfMonth: number[] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
 export const daysPerMonth: number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-export const daysToStartOfSeason: number[] = [354, 82, 158, 220];
 export let MSMTS_PER_DAY: number = 1;
 
 
@@ -95,11 +103,20 @@ export class WeatherDataService {
   // Winter: Dec 20 - Mar 22  93-94 days
   // Spring: Mar 23 - Jun 6   76 days
   // Summer: Jun 7 - Sept 16  102 days
-  // Fall: Sept 17 - Dec 19  94 daya
-  readonly WINTER_START: string = "-12-20";// "-12-03" //"-12-20"
-  readonly SPRING_START: string = "-03-23"; // "-03-15" //"-03-23"
-  readonly SUMMER_START: string = "-06-07"; // "-06-05" //"-06-07"
-  readonly FALL_START: string = "-09-17"; // "-09-17" //"-09-08"
+  // Fall: Sept 17 - Dec 19  94 days
+
+  // WINTER_START: string = "-12-20";// "-12-03" //"-12-20"
+  // SPRING_START: string = "-03-23"; // "-03-15" //"-03-23"
+  // SUMMER_START: string = "-06-07"; // "-06-05" //"-06-07"
+  // FALL_START: string = "-09-17"; // "-09-17" //"-09-08"
+
+  WINTER_START: string = "-01-01"// "12/3" //"12/20"
+  SPRING_START: string = "-04-01" // "3/15" //"3/23"
+  SUMMER_START: string = "-07-01" // "6/5" //"6/7"
+  FALL_START: string = "-10-01" // "9/17" //"9/8"
+
+  daysToStartOfSeason: number[] = [354, 82, 158, 220];
+  daysToEndOfSeason: number[] = [82, 158, 220, 354];
 
   // Seasons codes used in hourly data
   readonly WINTER: number = 0;    // Effectively makes it a 'const'
@@ -380,6 +397,7 @@ export class WeatherDataService {
 
   constructor() 
   {
+    this.computeDaysToStartOfSeason();
     // Initialize the array for the season cycle. There is a value calculated for each day over the 90 years.
     // Thus for each day in the year the mean of the MSMTS_PER_DAY values are taken for each of the 90 years.
     for (let i: number = 0; i < 365; i++)
@@ -409,12 +427,42 @@ export class WeatherDataService {
     }
   }
 
+  computeDaysToStartOfSeason()
+  {
+    let winDateStrs: string[] = this.WINTER_START.split('-');
+    let sprDateStrs: string[] = this.SPRING_START.split('-');
+    let sumDateStrs: string[] = this.SUMMER_START.split('-');
+    let autDateStrs: string[] = this.FALL_START.split('-');
+    let month: number = parseInt(winDateStrs[1]);
+    let day: number = parseInt(winDateStrs[2]);
+    this.daysToStartOfSeason[0] = daysToStartOfMonth[month - 1] + day;
+    month = parseInt(sprDateStrs[1]);
+    day = parseInt(sprDateStrs[2]);
+    this.daysToStartOfSeason[1] = daysToStartOfMonth[month - 1] + day;
+    month = parseInt(sumDateStrs[1]);
+    day = parseInt(sumDateStrs[2]);
+    this.daysToStartOfSeason[2] = daysToStartOfMonth[month - 1] + day;
+    month = parseInt(autDateStrs[1]);
+    day = parseInt(autDateStrs[2]);
+    this.daysToStartOfSeason[3] = daysToStartOfMonth[month - 1] + day;
+    this.daysToEndOfSeason = [this.daysToStartOfSeason[1], this.daysToStartOfSeason[2], this.daysToStartOfSeason[3], this.daysToStartOfSeason[0]];
+  }
+
   getSeasonForDayOfYear(index: number): number
   {
-    return index >= daysToStartOfSeason[this.WINTER] ? this.WINTER : 
-              index >= daysToStartOfSeason[this.FALL] ? this.FALL :
-                index >= daysToStartOfSeason[this.SUMMER] ? this.SUMMER :
-                  index >= daysToStartOfSeason[this.SPRING] ? this.SPRING : this.WINTER;
+    for (let i: number = 0; i < 4; i++)
+    {
+      // If the season crosses the year boundary 
+      if (this.daysToStartOfSeason[i] > this.daysToEndOfSeason[i])
+      {
+        if (index >= this.daysToStartOfSeason[i] || index < this.daysToEndOfSeason[i]) return i;
+      }
+      else
+      {
+        if (index >= this.daysToStartOfSeason[i] && index < this.daysToEndOfSeason[i]) return i;
+      }
+    }
+    return 0;  // This should never happen
   }
 
   //================================= READING DATA FROM CVS FILE and LOADING RAW DATA
@@ -590,9 +638,18 @@ export class WeatherDataService {
       reader.readAsText(file);
     });
   }
+
+  exportToJson(dataArray: any, fileName: string) 
+  {
+    const jsonString = JSON.stringify(dataArray, null, 2); // Prettify JSON
+    const blob = new Blob([jsonString], { type: 'application/json' });
+    saveAs(blob, fileName + '.json');
+    console.log("File " + fileName + '.json saved.');
+  }
     
   //======================================== END OF READING RAW DATA
 
+  //============ Best fit quadratic equation to time series data
   //============ Best fit quadratic equation to time series data
   fitQuadratic(timeSeries: Point[]): QuadraticCoefficients 
   {
@@ -662,6 +719,7 @@ export class WeatherDataService {
         + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
   }
 
+  //============ Best fit cubic equation to time series data
   fitCubicLeastSquares(points: Point[]): CubicCoefficients 
   {
     const X: number[][] = [];
@@ -671,17 +729,14 @@ export class WeatherDataService {
     {
       const x: number = points[i].x;
       const y: number = points[i].y;
-      if (!isNaN(y))
-      {
-        X.push([x * x * x, x * x, x, 1]);
-        Y.push([y]);
-      }
+      X.push([x * x * x, x * x, x, 1]);
+      Y.push([y]);
     }
 
     const XT: number[][] = this.transpose(X);
     const XT_X: number[][] = this.multiplyMatrix(XT, X);
     const XT_Y: number[][] = this.multiplyMatrix(XT, Y);
-    const XT_X_inv: number[][] = this.invertMatrix4x4(XT_X);
+    const XT_X_inv: number[][] = this.invertMatrix(XT_X);
     const coeffsMatrix: number[][] = this.multiplyMatrix(XT_X_inv, XT_Y);
 
     return {
@@ -689,6 +744,42 @@ export class WeatherDataService {
       b: coeffsMatrix[1][0],
       c: coeffsMatrix[2][0],
       d: coeffsMatrix[3][0]
+    };
+  }
+
+// ============ Best fit quartic equation to time series data
+  fitQuarticLeastSquares(points: Point[]): QuarticCoefficients {
+    if (points.length < 5) 
+    {
+      throw new Error("At least 5 points are required for a quartic fit.");
+    }
+
+    const X: number[][] = [];
+    const Y: number[][] = [];
+
+    for (let i: number = 0; i < points.length; i++) 
+    {
+      const x: number = points[i].x;
+      const y: number = points[i].y;
+      // Construct the design matrix with x^4, x^3, x^2, x, 1
+      X.push([x * x * x * x, x * x * x, x * x, x, 1]);
+      Y.push([y]);
+    }
+
+    const XT: number[][] = this.transpose(X);
+    const XT_X: number[][] = this.multiplyMatrix(XT, X);
+    const XT_Y: number[][] = this.multiplyMatrix(XT, Y);
+    
+    const XT_X_inv: number[][] = this.invertMatrix(XT_X);
+    
+    const coeffsMatrix: number[][] = this.multiplyMatrix(XT_X_inv, XT_Y);
+
+    return {
+      a: coeffsMatrix[0][0],
+      b: coeffsMatrix[1][0],
+      c: coeffsMatrix[2][0],
+      d: coeffsMatrix[3][0],
+      e: coeffsMatrix[4][0]
     };
   }
 
@@ -710,7 +801,6 @@ export class WeatherDataService {
 
     return result;
   }
-
 
   multiplyMatrix(A: number[][], B: number[][]): number[][]
   {
@@ -737,12 +827,14 @@ export class WeatherDataService {
     return result;
   }
 
-
-  invertMatrix4x4(m: number[][]): number[][] 
+  // ============ Generalized Matrix Inversion Function
+  // This function can handle an NxN matrix, allowing for easy extension to higher degrees.
+  invertMatrix(m: number[][]): number[][] 
   {
-    const size: number = 4;
+    const size: number = m.length;
     const augmented: number[][] = [];
 
+    // Create the augmented matrix [m | I]
     for (let i: number = 0; i < size; i++) 
     {
       const row: number[] = [];
@@ -757,6 +849,7 @@ export class WeatherDataService {
       augmented.push(row);
     }
 
+    // Use Gauss-Jordan elimination to compute the inverse
     for (let i: number = 0; i < size; i++) 
     {
       let pivot = augmented[i][i];
@@ -769,18 +862,18 @@ export class WeatherDataService {
 
       for (let k: number = 0; k < size; k++) 
       {
-        if (k !== i) 
-        {
+        if (k !== i) {
           const factor = augmented[k][i];
-          for (let j: number = 0; j < 2 * size; j++) 
-          {
+          for (let j: number = 0; j < 2 * size; j++) {
             augmented[k][j] -= factor * augmented[i][j];
           }
         }
       }
     }
+
+    // Extract the inverse from the augmented matrix
     const inverse: number[][] = [];
-    for (let i = 0; i < size; i++) 
+    for (let i = 0; i < size; i++)
     {
       const row: number[] = [];
       for (let j: number = size; j < 2 * size; j++)
@@ -790,6 +883,78 @@ export class WeatherDataService {
       inverse.push(row);
     }
     return inverse;
+  }
+
+  // These use the above methods for fitting best-fit curves to time series data
+  computeBestFitCubic(averages: MonthlyAverage[], keepMean: boolean): MonthlyAverage[]
+  {
+    let coeffs: CubicCoefficients = this.getBestFitCoefficientsCubic(averages);
+    let fitData: MonthlyAverage[] = [];
+    for (let t: number = 0; t < averages.length; t++)
+    {
+      let tn = t / (averages.length - 1);
+      let fit: MonthlyAverage = {
+        aveValue: coeffs.a * tn * tn * tn + coeffs.b * tn * tn + coeffs.c * tn + (keepMean ? coeffs.d : 0), // keep d term for average
+        year: averages[t].year
+      };
+      fitData.push(fit);
+    }
+    return fitData;
+  }
+
+  getBestFitCoefficientsCubic(averages: MonthlyAverage[]): CubicCoefficients
+  {
+    let timeSeries: Point[] = [];
+    for (let j: number = 0; j < averages.length; j++)
+    {
+      let timePoint: Point = {
+        x: j / (averages.length - 1),
+        y: averages[j].aveValue
+      };
+      timeSeries.push(timePoint);
+    }
+    let coeffs: CubicCoefficients = this.fitCubicLeastSquares(timeSeries);
+    //console.log("Length of time series: " + timeSeries.length);
+    //console.log("Coefficients a: " + coeffs.a + " b: " + coeffs.b + " c: " + coeffs.c);
+    //console.log("Coefficients a: " + coeffs.a + " b: " + coeffs.b + " c: " + coeffs.c + " d: " + coeffs.d);
+    return coeffs;
+  }
+
+  computeBestFitQuartic(averages: MonthlyAverage[], keepMean: boolean): MonthlyAverage[]
+  {
+    let coeffs: QuarticCoefficients = this.getBestFitCoefficientsQuartic(averages);
+    let fitData: MonthlyAverage[] = [];
+    for (let t: number = 0; t < averages.length; t++)
+    {
+      let tn = t / (averages.length - 1);
+      let fit: MonthlyAverage = 
+      {
+        aveValue: coeffs.a * tn * tn * tn * tn + coeffs.b * tn * tn * tn + coeffs.c * tn * tn + 
+                          coeffs.d * tn + (keepMean ? coeffs.e : 0), // keep e term for average
+        year: averages[t].year
+      };
+      fitData.push(fit);
+    }
+    return fitData;
+  }
+
+  getBestFitCoefficientsQuartic(averages: MonthlyAverage[]): QuarticCoefficients
+  {
+    let timeSeries: Point[] = [];
+    for (let j: number = 0; j < averages.length; j++)
+    {
+      let timePoint: Point = {
+        x: j / (averages.length - 1),
+        y: averages[j].aveValue
+      };
+      timeSeries.push(timePoint);
+    }
+    let coeffs: QuarticCoefficients = this.fitQuarticLeastSquares(timeSeries);
+    //console.log("Length of time series: " + timeSeries.length);
+    //console.log("Coefficients a: " + coeffs.a + " b: " + coeffs.b + " c: " + coeffs.c);
+    //console.log("Coefficients a: " + coeffs.a + " b: " + coeffs.b + " c: " + coeffs.c + " d: " + coeffs.d);
+    console.log("Coefficients a: " + coeffs.a + " b: " + coeffs.b + " c: " + coeffs.c + " d: " + coeffs.d + " e: " + coeffs.e);
+    return coeffs;
   }
 
   //=============================== COMPUTING DEVIATIONS, MEANS, ETC.
@@ -1056,16 +1221,21 @@ export class WeatherDataService {
   computeSeasonalAverages(): void
   {
     let seasonalAverages: MonthlyAverage[][] = [[], [], [], []];
-    let season: number = this.WINTER;
+    let season: number = this.tempField[0].season;
     let temperatureSum: number[] = [0, 0, 0, 0];
+    let windSpeedSum: number[] = [0, 0, 0, 0];
+    let missing: number[] = [0, 0, 0, 0];
+    let missingWind: number[] = [0, 0, 0, 0];
     let count: number[] = [0, 0, 0, 0];
     let year: number = 1935;
-    let endIndex = this.getIndexFromDate('2024-12-31')
-
-    for (let index = 0; index < endIndex; index++)
+    let endIndex = this.getIndexFromDate('2025-01-01')
+    for (let index = 0; index <= endIndex; index++)
     {
-      let date: string = this.tempField[index].date;
-      if (date.includes(this.WINTER_START) && season != this.WINTER)
+      season = this.tempField[index].season;
+
+      let dates: string[] = this.tempField[index].date.split('-');
+      let nextYear: number = parseInt(dates[0].substring(0, 4));
+      if (nextYear !== year)
       {
         for (let i: number = this.WINTER; i <= this.FALL; i++)
         {
@@ -1077,36 +1247,17 @@ export class WeatherDataService {
           seasonalAverages[i].push(monthlyAverage);
         }
         temperatureSum = [0, 0, 0, 0];
+        windSpeedSum = [0, 0, 0, 0];
+        missing = [0, 0, 0, 0];
+        missingWind = [0, 0, 0, 0];
         count = [0, 0, 0, 0];
         year++;        
-        season = this.WINTER;
-      }
-      else if (date.includes(this.SPRING_START) && season != this.SPRING)
-      {
-        //console.log("Start spring: " + date)
-        season = this.SPRING;
-      }
-      else if (date.includes(this.SUMMER_START) && season != this.SUMMER)
-      {
-        //console.log("Start summer: " + date)
-        season = this.SUMMER;
-      }
-      else if (date.includes(this.FALL_START) && season != this.FALL)
-      {
-        //console.log("Start fall: " + date)
-        season = this.FALL;
       }
       if (!isNaN(this.tempField[index].value))
       {
+        count[season]++;
         temperatureSum[season] = temperatureSum[season] + this.tempField[index].value;
       }
-      else
-      {
-        let dates: string[] = this.tempField[index].date.split('-');
-        let dayOfYear: number = daysToStartOfMonth[Number(dates[1]) - 1] + Number(dates[2]) - 1;
-        temperatureSum[season] = temperatureSum[season] + this.seasonalTemp90[dayOfYear].value;  // Put in climatology
-      }
-      count[season]++;
     }
     for (let i = this.WINTER; i <= this.FALL; i++)
     {
@@ -1344,7 +1495,7 @@ export class WeatherDataService {
         }
         let average: number = 0;
         let nonNans: number = 0;
-        for (let i = startIndex; i < endIndex; i++)
+        for (let i = startIndex; i <= endIndex; i++)
         {
           if (k === 0 && this.tempField[i].season !== this.WINTER ||
               k === 1 && this.tempField[i].season !== this.SPRING ||
@@ -1607,31 +1758,17 @@ export class WeatherDataService {
   }
 
   // Used to add the season to the data structure when reading the raw data from a file
+  // Used to add the season to the data structure when reading the raw data from a file
   addSeasons()
   {
     let season: number = this.WINTER;
     for (let index = 0; index < this.tempField.length; index++)
     {
-      let date: string = this.tempField[index].date;
-      if (date.includes(this.WINTER_START) && season !== this.WINTER)
-      {     
-        season = this.WINTER;
-      }
-      else if (date.includes(this.SPRING_START) && season !== this.SPRING)
-      {
-        //console.log("Start spring: " + date)
-        season = this.SPRING;
-      }
-      else if (date.includes(this.SUMMER_START) && season !== this.SUMMER)
-      {
-        //console.log("Start summer: " + date)
-        season = this.SUMMER;
-      }
-      else if (date.includes(this.FALL_START) && season !== this.FALL)
-      {
-        //console.log("Start fall: " + date)
-        season = this.FALL;
-      }
+      let dateStrs: string[] = this.tempField[index].date.split('-');
+      let month: number = parseInt(dateStrs[1]);
+      let day: number = parseInt(dateStrs[2]);
+
+      season = this.getSeasonForDayOfYear(daysToStartOfMonth[month - 1] + day);
       this.tempField[index].season = season;
     }
   }
@@ -1756,40 +1893,34 @@ export class WeatherDataService {
     }
   }
 
-  computeBestFit(averages: MonthlyAverage[], keepMean: boolean): MonthlyAverage[]
+  removeMeanFromAMonthlyAverageSeries(series: MonthlyAverage[]): MonthlyAverage[]
   {
-    let coeffs: CubicCoefficients = this.getBestFitCoefficients(averages);
-    let fitData: MonthlyAverage[] = [];
-    for (let t: number = 0; t < averages.length; t++)
+    let temp: number = 0;
+    // Loop over each element in the time series
+    let count: number = 0;
+    for (let i: number = 0; i < series.length; i++)
     {
-      let tn = t / (averages.length - 1);
-      let fit: MonthlyAverage = {
-        aveValue: coeffs.a * tn * tn * tn + coeffs.b * tn * tn + coeffs.c * tn + (keepMean ? coeffs.d : 0), // keep d term for average
-        //temperature: coeffs.a * tn * tn + coeffs.b * tn + coeffs.c,
-        year: averages[t].year
-      };
-      fitData.push(fit);
+      if (!isNaN(series[i].aveValue))
+      {
+        temp = temp + series[i].aveValue;
+        count++;
+      }
     }
-    return fitData;
-  }
+    // Compute the average
+    temp = temp / count;
 
-  getBestFitCoefficients(averages: MonthlyAverage[]): CubicCoefficients
-  {
-    let timeSeries: Point[] = [];
-    for (let j: number = 0; j < averages.length; j++)
+    // Once again loop through each element and subtract the average
+    let devs: MonthlyAverage[] = [];
+    for (let i: number = 0; i < series.length; i++)
     {
-      let timePoint: Point = {
-        x: j / (averages.length - 1),
-        y: averages[j].aveValue
-      };
-      timeSeries.push(timePoint);
+      let dev: MonthlyAverage =
+      {
+        aveValue: series[i].aveValue - temp,
+        year: series[i].year
+      }
+      devs.push(dev);
     }
-    //let coeffs: QuadraticCoefficients = this.fitQuadratic(timeSeries);
-    let coeffs: CubicCoefficients = this.fitCubicLeastSquares(timeSeries);
-    //console.log("Length of time series: " + timeSeries.length);
-    //console.log("Coefficients a: " + coeffs.a + " b: " + coeffs.b + " c: " + coeffs.c);
-    //console.log("Coefficients a: " + coeffs.a + " b: " + coeffs.b + " c: " + coeffs.c + " d: " + coeffs.d);
-    return coeffs;
+    return devs;
   }
 
   detrendRawData()
@@ -1801,7 +1932,7 @@ export class WeatherDataService {
     let coeffs: CubicCoefficients[] = [];
     for (let i: number = 0; i <= this.ANN; i++)
     {
-      coeffs.push(this.getBestFitCoefficients(this.monthlySeries[i].averages));
+      coeffs.push(this.getBestFitCoefficientsCubic(this.monthlySeries[i].averages));
     }
     let t: number = 0;
     let i: number = 0;
@@ -1826,21 +1957,6 @@ export class WeatherDataService {
       this.tempField[i].value = this.tempField[i].value - trend;
       i++;
     }
-    // let year: number = 1935;
-    // while( i < this.hourlyData.length)  // Remove yearly trend
-    // {
-    //   if (this.hourlyData[i].date.includes(year.toString()))
-    //   {
-    //     let r: number = t / (this.monthlySeries[this.ANN].averages.length - 1);
-    //     trend = coeffs[this.ANN].a * r * r * r + coeffs[this.ANN].b * r * r + coeffs[this.ANN].c * r; // dont use d
-    //     year++;
-    //     t++;
-    //   }
-    //   this.hourlyData[i].temperature = this.hourlyData[i].temperature - trend;
-    //   i++;
-    // }
-    // console.log("Data detrended: a: " + coeffs[this.ANN].a + " b: " + coeffs[this.ANN].b + " c: " + coeffs[this.ANN].c + " d: " + coeffs[this.ANN].d);
-    // reset 
     this.seasonalTemp90Done = false;    // Force a re-do now using detrended data
     this.monthlySeries = [];  // Force a redo now using detrended data
   }
@@ -1850,82 +1966,6 @@ export class WeatherDataService {
     let dates: string[] = date.split('-');
     return this.seasonalTemp90[daysToStartOfMonth[Number(dates[1]) - 1] + Number(dates[2]) - 1].value;
   }
-
-  // removeTrend()
-  // {
-  //   // Divide the year up into periods
-  //   const periods: string[] = [
-  //     "1/1/", "1/15/", "1/29/", "2/12/", "2/26/", "3/11/", "3/25/",
-  //     "4/8/", "4/22/", "5/6/", "5/20/", "6/3/", "6/17/", "7/1/",
-  //     "7/15/", "7/29/", "8/12/", "8/26/", "9/9/", "9/23/", "10/7/",
-  //     "10/21/", "11/4/", "11/18/", "12/2/", "12/16/"
-  //     ];
-  //   let dataPeriods: MonthlyAverage[][] = Array.from({ length: 26 }, () => []); // Make any array of 26 empty HourlyData structs
-  //   let per: number = 0;
-  //   let previousPer: number = 0;
-  //   let countTemp: number = 0;
-  //   let countWind: number = 0;
-  //   let temperature: number = 0;
-  //   let wind: number = 0;
-  //   let year: number = 1935;
-  //   let i: number = 0;
-  //   while (i < this.hourlyData.length)
-  //   {
-  //     let j: number = 0;
-  //     while (j < 24)
-  //     {
-  //       if (!isNaN(this.hourlyData[i].temperature))
-  //       {
-  //         countTemp++;
-  //         temperature = temperature + this.hourlyData[i].temperature;
-  //       }
-  //       if (!isNaN(this.hourlyData[i].windSpeed))
-  //       {
-  //         countWind++;
-  //         wind = wind + this.hourlyData[i].windSpeed;
-  //       }
-  //       i++;
-  //       j++;
-  //     }
-  //     for(let perIndex = 0; perIndex < periods.length; perIndex++)
-  //     {
-  //       if (i < this.hourlyData.length)
-  //       {
-  //         if (this.hourlyData[i].date.startsWith(periods[perIndex]))
-  //         {
-  //           //console.log("perIndex: " + perIndex + " date: " + this.hourlyData[i].date);
-  //           per = perIndex;
-  //           break;
-  //         }
-  //       }
-  //       else
-  //       {
-  //         break;
-  //       }
-  //     }
-
-  //     if (previousPer !== per)  // This takes the two-week average for that year when we switch periods
-  //     {
-  //       let average: MonthlyAverage = {
-  //         temperature: temperature / countTemp,
-  //         windSpeed: wind / countWind,
-  //         year: year.toString()
-  //       }
-  //       dataPeriods[previousPer].push(average);
-  //       previousPer = per;
-  //       countTemp = 0;
-  //       countWind = 0;
-  //       temperature = 0;
-  //       wind = 0;        
-  //     }    
-  //   }
-  //   for(let i: number = 0; i < 26; i++)
-  //   {
-  //     console.log(dataPeriods[i].map(dp => dp.temperature.toFixed(1)).join(", "));
-  //   }
-  //   // Now we have 26 two-week period averages for all 90 years.
-  //   //console.log("Number of periods: " + dataPeriods.length + " Number of years: " + dataPeriods[0].length);
-  // }
 
 }
 
