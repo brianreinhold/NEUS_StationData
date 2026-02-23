@@ -15,7 +15,6 @@ interface NgxSeries {
   series: NgxPoint[] // array of points
 }
 
-
 @Component({
   selector: 'app-ngx-graph-deviations',
   imports: [FormsModule, NgxChartsModule, CommonModule],
@@ -65,7 +64,7 @@ export class NgxGraphDeviationsComponent {
       { value: '', label: '-- Data Options --' },
       { value: this.weatherDataService.ANOMALY_AMPLITUDES, label: 'Anomaly amplitude distributions over 10-year periods' },
       { value: this.weatherDataService.ANOMALY_AMPLITUDES_30_YR_SEASONS, label: '30-year Anomaly amplitude distributions by season' },
-      { value: this.weatherDataService.ANOMALY_AMPLITUDES_AVE_DIFFS_30_YRS, label: 'Running mean differences: (last 30 yrs - first 30 yrs) Seasons' },
+      { value: this.weatherDataService.ANOMALY_AMPLITUDES_AVE_DIFFS_30_YRS, label: 'Running bin-mean differences: (last 30 yrs - first 30 yrs) Seasons' },
       { value: this.weatherDataService.PLOT_MONTHLY_MEANS, label: 'Mean temperature over time' },
       { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEANS, label: 'N-year running mean temperature over time' },
       { value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_DEVS, label: 'N-year running mean temperature departure over time' },
@@ -240,6 +239,8 @@ export class NgxGraphDeviationsComponent {
       );
     // Copy the deviation array into the filtered array
     this.deviationLineDataFiltered = this.copyDeviationArray(this.deviationLineData);
+    // 2. Add it to the end of the data arrays so it will always be plotted (last) regardless of filter.
+    this.deviationLineDataFiltered.push(this.addBoldYAxisAtOrigin(this.deviationLineDataFiltered))
 
     this.deviationCustomColors = Array.from({ length: count }, (_, i) => ({
         name: labels[i],
@@ -247,7 +248,36 @@ export class NgxGraphDeviationsComponent {
         enabled: true
       }));
     this.deviationCustomColorsFiltered = this.deviationCustomColors.slice();
+    this.deviationCustomColorsFiltered.push({
+                    name: 'Y-AXIS-BOLD',
+                    value: '#000000',
+                    enabled: true
+                  });
 
+  }
+
+  // Creates a line that is a bold y axis at x=0
+  private addBoldYAxisAtOrigin(filteredData: NgxSeries[]): NgxSeries {
+    // 1. Calculate dynamic Y-axis range (Strictly typed)
+    // We use flatMap to get all 'value' properties from all series
+    const allYValues: number[] = filteredData.flatMap((s: NgxSeries) => 
+      s.series.map((p: any) => p.value as number)
+    );
+
+    // 2. Fallback values if data is empty (Prevents -Infinity/+Infinity)
+    const minY: number = allYValues.length > 0 ? Math.min(...allYValues) : -100;
+    const maxY: number = allYValues.length > 0 ? Math.max(...allYValues) : 100;
+
+    // 3. Create the object to return
+    const yAxisBoldLine: NgxSeries = {
+      name: 'Y-AXIS-BOLD',
+      series: [
+        { name: 0, value: minY },
+        { name: 0, value: maxY }
+      ]
+    };
+
+    return yAxisBoldLine;
   }
 
   copyDeviationArray(ngxSeriesArray: NgxSeries[]): NgxSeries[]
@@ -287,8 +317,14 @@ export class NgxGraphDeviationsComponent {
     this.deviationLineDataFiltered = this.deviationLineData.filter((_, i) =>
       this.deviationCustomColors[i].enabled
     );
+    this.deviationLineDataFiltered.push(this.addBoldYAxisAtOrigin(this.deviationLineDataFiltered))
     // Create a filtered color list based upon the button state
     this.deviationCustomColorsFiltered = this.deviationCustomColors.filter(c => c.enabled);
+    this.deviationCustomColorsFiltered.push({
+                    name: 'Y-AXIS-BOLD',
+                    value: '#000000',
+                    enabled: true
+                  });
     this.cdr.detectChanges();
   }
 
@@ -309,7 +345,7 @@ export class NgxGraphDeviationsComponent {
   // This serves to plot only whole number values for things like counts
   // on the y-axis. A forced workaround to ngx-charts inability to do log 
   // plot scales. If a value to be plotted is between x.9 and (x+1).1 we
-  // return just x. Its not exact, but its close.
+  // return just x. It's not exact, but its close.
   yAxisTickFormatting = (val: number): string => 
     {
       if (this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_AVE_DIFFS_30_YRS) return val.toLocaleString();
@@ -548,6 +584,7 @@ export class NgxGraphDeviationsComponent {
         );
       // Copy the deviation array into the filtered array
       this.deviationLineDataFiltered = this.copyDeviationArray(this.deviationLineData);
+      this.deviationLineDataFiltered.push(this.addBoldYAxisAtOrigin(this.deviationLineDataFiltered))
 
       this.deviationCustomColors = Array.from({ length: count }, (_, i) => ({
           name: labels[i],
@@ -555,6 +592,11 @@ export class NgxGraphDeviationsComponent {
           enabled: true
         }));
       this.deviationCustomColorsFiltered = this.deviationCustomColors.slice();
+      this.deviationCustomColorsFiltered.push({
+                      name: 'Y-AXIS-BOLD',
+                      value: '#000000',
+                      enabled: true
+                    });
     }
     this.xAxisLabel = 'Anomaly Amplitude °F';
     this.yAxisLabel = 'Difference: Last 30 yrs - First 30 yrs';

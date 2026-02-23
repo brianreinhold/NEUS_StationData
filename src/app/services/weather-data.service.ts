@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { saveAs } from 'file-saver';
+import Swal from 'sweetalert2';
 
 
 export interface CsvData
@@ -110,10 +111,10 @@ export class WeatherDataService {
   // SUMMER_START: string = "-06-07"; // "-06-05" //"-06-07"
   // FALL_START: string = "-09-17"; // "-09-17" //"-09-08"
 
-  WINTER_START: string = "-01-01"// "12/3" //"12/20"
-  SPRING_START: string = "-04-01" // "3/15" //"3/23"
-  SUMMER_START: string = "-07-01" // "6/5" //"6/7"
-  FALL_START: string = "-10-01" // "9/17" //"9/8"
+  WINTER_START: string = "-12-15"// "12/3" //"12/20"
+  SPRING_START: string = "-03-15" // "3/15" //"3/23"
+  SUMMER_START: string = "-06-15" // "6/5" //"6/7"
+  FALL_START: string = "-9-15" // "9/17" //"9/8"
 
   daysToStartOfSeason: number[] = [354, 82, 158, 220];
   daysToEndOfSeason: number[] = [82, 158, 220, 354];
@@ -585,12 +586,22 @@ export class WeatherDataService {
         });
         console.log(`Weather Data Loaded. ${this.rawCsvData.length} days loaded.`);
         let sum: number = 0
+        let str: string = ''
         for (let i: number = 0; i < 10; i++)
         {
-          console.log("Amount of missing data for " + this.PERIODS[i] + ": " + this.missing[i]);
-          sum = sum + this.missing[i];
+          // Supposidly more efficient using backticks and ${variable} than using the + concatenation method
+          const periodMsg = `Number of missing days for the period ${this.PERIODS[i]}: ${this.missing[i]}`;
+          console.log(periodMsg);
+          str += periodMsg + '\n';
+          sum += this.missing[i];
         }
-        console.log("Total amount of missing data: " + sum + " out of " + this.rawCsvData.length);
+        const totalMsg = `Total amount of missing days: ${sum} out of ${this.rawCsvData.length}`;
+        console.log(totalMsg);
+        Swal.fire({
+          title: "Station integrity record",
+          html: (str + totalMsg).replace(/\n/g, '<br>'),
+          icon: 'info'
+        });
       }
   
       reader.onerror = (error) => 
@@ -1941,11 +1952,13 @@ export class WeatherDataService {
     let year: number = 1936;
     while( i < this.tempField.length)  // Remove seasonal trend
     {
-      if (this.tempField[i].season !== season)
+      if (this.tempField[i].season !== season) // Compute the trend only when we first switch seasons
       {
         season = this.tempField[i].season;
         let r: number = t / (this.monthlySeries[this.WIN + season].averages.length - 1);
         trend = coeffs[this.WIN + season].a * r * r * r + coeffs[this.WIN + season].b * r * r + coeffs[this.WIN + season].c * r; // dont use d
+        if (isNaN(trend)) trend = 0 // If this is not done many calculations that rely on detrended data will not get done
+                                    // If there are not too many missing measurements, this should not be a big problem.
         if (this.tempField[i].date.includes(year.toString()))
         {
           t++;
@@ -1953,6 +1966,10 @@ export class WeatherDataService {
         }
         //console.log("year: " + (year - 1) + " season: " + season + " trend: " + trend);
         //console.log("Coefficients a: " + coeffs[this.WIN + season].a + " b: " + coeffs[this.WIN + season].b + " c: " + coeffs[this.WIN + season].c + " d: " + coeffs[this.WIN + season].d);
+      }
+      if (i === 73)
+      {
+        this.tempField[i].value = this.tempField[i].value - trend;
       }
       this.tempField[i].value = this.tempField[i].value - trend;
       i++;

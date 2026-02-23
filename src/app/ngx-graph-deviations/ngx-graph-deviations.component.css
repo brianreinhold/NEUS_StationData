@@ -108,7 +108,7 @@ ngx-charts-line-chart {
   height: 100%;
 }
 
-button.inactive 
+button.inactive
 {
   opacity: 0.4;
 }

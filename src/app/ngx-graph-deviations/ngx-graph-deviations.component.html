@@ -25,7 +25,7 @@
         @if (dataType === weatherDataService.ANOMALY_AMPLITUDES_AVE_DIFFS_30_YRS)
         {
           <span>
-            <label class='custom-label' for="startIndex">Select number of years:</label>
+            <label class='custom-label' for="startIndex">Select number of bins:</label>
             <input type="number" [(ngModel)]="noOfBins" class="custom-button custom-number" (change)="onChangeOfBinAvesUpdate($event)"/>
           </span>
         }
