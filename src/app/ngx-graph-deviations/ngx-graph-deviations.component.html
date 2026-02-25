@@ -89,6 +89,7 @@
       <div class="chart-wrapper">
         <div class="chart-container">
           <ngx-charts-line-chart
+            [trimXAxisTicks]="false" 
             [animations]="false"
             [results]="deviationLineDataFiltered"
             [customColors]="deviationCustomColorsFiltered"
@@ -137,6 +138,7 @@
             [showYAxisLabel]="true"
             [xAxisLabel]="xAxisLabel"
             [yAxisLabel]="yAxisLabel"
+            [xAxisTickFormatting]="xAxisTickFormatting"
             [yAxisTickFormatting]="yAxisAveTickFormatting"
             [tooltipDisabled]="false"
             [autoScale]="true">

@@ -1,12 +1,27 @@
 /* You can add global styles to this file, and also import other style files */
 
-/* Target all axis tick labels */
-.ngx-charts .tick text {
-  font-size: 14px !important;
+/* The '>' is selecting child elements in an html hierarchy. Turns out ngx-charts puts the 'base'
+   labels deep at the bottom of the heirarchy. The 'last-child' gets the deepest nested html*/
+.chart-container .ngx-charts g.y.axis > g:last-child > text  
+{
+  font-size: 32px !important;
+  font-weight: bold !important;
+  fill: #000000 !important;
 }
 
-.chart-container .ngx-charts .axis g.ngx-charts-axis-label text  
+.chart-container .ngx-charts g.x.axis > g:last-child > text  
 {
-  font-size: 16px !important;
+  font-size: 32px !important;
   font-weight: bold !important;
+  fill: #000000 !important;
+  transform: translateY(2px); /* drops x-axis label down 20 pixels */
 }
+
+/* The Small Numbers/Ticks (e.g., "0.5", "1.0") */
+/* We target the 'text' element specifically within the 'tick' group */
+.chart-container .ngx-charts .axis .tick text {
+  font-size: 24px !important;
+  fill: #000000 !important;
+  font-weight: 500 !important;
+}
+

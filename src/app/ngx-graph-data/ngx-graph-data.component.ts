@@ -4,18 +4,19 @@ import { FieldData, MSMTS_PER_DAY, WeatherDataService } from '../services/weathe
 import { FormsModule } from '@angular/forms';
 
 import { NgxChartsModule } from '@swimlane/ngx-charts';
-import { CommonModule } from '@angular/common';
+
 import { M } from '@angular/cdk/keycodes';
 
 
 @Component({
   selector: 'app-ngx-graph-data',
-  imports: [FormsModule, NgxChartsModule, CommonModule],
+  imports: [FormsModule, NgxChartsModule],
   templateUrl: './ngx-graph-data.component.html',
   styleUrl: './ngx-graph-data.component.css'
 })
 export class NgxGraphDataComponent 
 {
+  tickCounter: number = 0;
   // Assume these are provided by the user dynamically
   startIndex: number = 0; // Default starting index
   endIndex: number = 730;  // Default ending index
@@ -244,6 +245,13 @@ export class NgxGraphDataComponent
       let centigrade: string = ((value) * 5 / 9).toFixed(1);
       return `${value + 32}°F  (${centigrade}°C)`;
     };
+
+    xAxisTickFormatting = (value: string): string => // Has to be an arrow function to use 'this' in the body
+    {
+      this.tickCounter++;
+      if (this.tickCounter % 5 !== 0) return ''; // Skip every other label to make room for larger text
+      return value
+    }
     
   tooltipText = (data: any): string => {
       return `${data.name}: ${data.extra.originalValue}°F`;

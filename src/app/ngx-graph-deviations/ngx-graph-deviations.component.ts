@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, DOCUMENT, HostListener, Inject } from '@a
 import { Router } from '@angular/router';
 import { FieldData, MonthlyAverage, MonthlySeries, MSMTS_PER_DAY, Point, WeatherDataService } from '../services/weather-data.service';
 import { FormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
+
 import { NgxChartsModule } from '@swimlane/ngx-charts';
 
 interface NgxPoint {
@@ -17,11 +17,13 @@ interface NgxSeries {
 
 @Component({
   selector: 'app-ngx-graph-deviations',
-  imports: [FormsModule, NgxChartsModule, CommonModule],
+  imports: [FormsModule, NgxChartsModule],
   templateUrl: './ngx-graph-deviations.component.html',
   styleUrl: './ngx-graph-deviations.component.css'
 })
 export class NgxGraphDeviationsComponent {
+
+  private tickCounter: number = 0;  // Print every nth label
 
   period: number = 365 * MSMTS_PER_DAY * 10 + 2 * MSMTS_PER_DAY; // 10 365-day years + 2 extra days for two leap years. There COULD be three if the start year is a leap year.
   lowerCount: number = -70;
@@ -89,52 +91,87 @@ export class NgxGraphDeviationsComponent {
     //this.weatherDataService.removeTrend();
   }
 
-  exportChartAsSVG() 
+  exportChartAsSVG(): void 
   {
-    let filename: string = this.getHeader() + " for_station " + this.weatherDataService.stationName + ".svg";
-    setTimeout(() => 
-      {
-        const chartContainer = document.querySelector('.chart-container');
-        const svgElement = chartContainer?.querySelector('svg');
-        if (!svgElement) {
-          console.error('SVG element not found');
-          return;
-        }
-        // Needed to make the vertical grid lines visible in the svg
-        const gridLines = document.querySelectorAll('.gridline-path-vertical');
-        gridLines.forEach(line => {
-          line.setAttribute('stroke', '#ccc');         // or any visible color
-          line.setAttribute('stroke-width', '1');
-          line.setAttribute('opacity', '1');
-          line.setAttribute('display', 'inline');
-        });
+    const filename: string = `${this.getHeader()} for_station ${this.weatherDataService.stationName}.svg`;
+    
+    // Use setTimeout to ensure the DOM is stable before capturing
+    setTimeout(() => {
+      const chartContainer = document.querySelector('.chart-container') as HTMLElement;
+      const originalSvg = chartContainer?.querySelector('svg') as SVGSVGElement;
 
-        // Needed to make the horizontal grid lines visible in the svg
-        const gridLinesHorz = document.querySelectorAll('.gridline-path-horizontal');
-        gridLinesHorz.forEach(line => {
-          line.setAttribute('stroke', '#ccc');         // or any visible color
-          line.setAttribute('stroke-width', '1');
-          line.setAttribute('opacity', '1');
-          line.setAttribute('display', 'inline');
-        });
-        
-        // Removes shading in the downloaded svg.
-        const hoverLayers = svgElement?.querySelectorAll('.tooltip, .active, .line-highlight, .circle');
-        hoverLayers?.forEach(el => el.remove());
-        // continue with export logic...
-        const svgData = new XMLSerializer().serializeToString(svgElement);
-        const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
+      if (!chartContainer || !originalSvg) {
+        console.error('SVG element not found');
+        return;
+      }
 
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+      // 1. CLONE IT: Logic now acts on 'svgClone' (the export) only
+      const svgClone = originalSvg.cloneNode(true) as SVGSVGElement;
 
-        URL.revokeObjectURL(url);
-      }, 0);
+      // 2. DIMENSIONS: Measure the original (visible) element for accuracy
+      const originalRect: DOMRect = originalSvg.getBoundingClientRect();
+      const extraSpace: number = 12;
+      const newHeight: number = originalRect.height + extraSpace;
+      const width: number = originalRect.width;
+
+      // 3. SET ATTRIBUTES & VIEWBOX: Essential for Word scaling and layout
+      svgClone.setAttribute('width', width.toString());
+      svgClone.setAttribute('height', newHeight.toString());
+      svgClone.setAttribute('viewBox', `0 0 ${width} ${newHeight}`);
+      svgClone.setAttribute('overflow', 'visible');
+
+      // 4. STYLE AXIS TITLES: Using Presentational Attributes for Word compatibility
+      const axisTitles = svgClone.querySelectorAll<SVGTextElement>('g.axis > g:last-child > text');
+      axisTitles.forEach((el: SVGTextElement) => {
+        el.setAttribute('font-size', '32');
+        el.setAttribute('font-family', 'Times New Roman');
+        el.style.fontSize = '32px';
+        el.style.fontFamily = '"Times New Roman", Times, serif';
+      });
+
+      // 5. DROP X-AXIS TITLE: Moves the label down into the new height buffer
+      const xAxisTitle = svgClone.querySelector<SVGTextElement>('g.x.axis > g:last-child > text');
+      if (xAxisTitle) {
+        xAxisTitle.setAttribute('dy', '0.4em'); 
+      }
+
+      // 6. STYLE TICKS (Numbers/Dates)
+      const ticks = svgClone.querySelectorAll<SVGTextElement>('.tick text');
+      ticks.forEach((el: SVGTextElement) => {
+        el.setAttribute('font-size', '24');
+        el.setAttribute('font-family', 'Times New Roman');
+        el.style.fontSize = '24px';
+        el.style.fontFamily = '"Times New Roman", Times, serif';
+      });
+
+      // 7. GRIDLINES: Target specifically within the clone to avoid UI flickering
+      const gridLines = svgClone.querySelectorAll<SVGPathElement>('.gridline-path-vertical, .gridline-path-horizontal');
+      gridLines.forEach((line: SVGPathElement) => {
+        line.setAttribute('stroke', '#ccc');
+        line.setAttribute('stroke-width', '1');
+        line.setAttribute('opacity', '1');
+        line.style.display = 'inline';
+      });
+
+      // 8. CLEANUP: Remove interactive layers that shouldn't be in a static export
+      const hoverLayers = svgClone.querySelectorAll('.tooltip, .active, .line-highlight, .circle');
+      hoverLayers.forEach((el: Element) => el.remove());
+
+      // 9. SERIALIZE & DOWNLOAD
+      const serializer = new XMLSerializer();
+      const svgData: string = serializer.serializeToString(svgClone);
+      const blob: Blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+      const url: string = URL.createObjectURL(blob);
+
+      const link: HTMLAnchorElement = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      URL.revokeObjectURL(url);
+    }, 0);
   }
 
   displayData(): void
@@ -364,12 +401,16 @@ export class NgxGraphDeviationsComponent {
          this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_AVE_DIFFS_30_YRS ||
          this.dataType === this.weatherDataService.ANOMALY_AMPLITUDES_30_YR_SEASONS)
       {
+        this.tickCounter++;
+        if (this.tickCounter % 2 !== 0) return ''; // Skip every other label to make room for larger text
         let centigrade: string = (value * 5 / 9).toFixed(1);
         return `${value}°F (${centigrade}°C)`;
       }
       else
       {
-        return `${value} hrs`;
+        this.tickCounter++;
+        if (this.tickCounter % 3 !== 0) return ''; // Skip every other label to make room for larger text
+        return `${value}`;
       }
     };
 
@@ -564,8 +605,14 @@ export class NgxGraphDeviationsComponent {
       '0-axis'
     ];
 
+    // const colors = [
+    //   'rgb(0, 0, 150)', 'rgb(255, 50, 0)',
+    //   'rgb(0, 150, 0)', 'rgb(200, 120, 0)',
+    //   'rgb(0, 0, 0)'
+    // ];
+
     const colors = [
-      'rgb(0, 0, 150)', 'rgb(255, 50, 0)',
+      'rgb(0, 0, 0)', 'rgb(150, 150, 150)',
       'rgb(0, 150, 0)', 'rgb(200, 120, 0)',
       'rgb(0, 0, 0)'
     ];
