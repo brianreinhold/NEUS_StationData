@@ -62,7 +62,7 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "StationWeather:build:production"
+              "buildTarget": "StationWeather:build:production",
             },
             "development": {
               "buildTarget": "StationWeather:build:development"

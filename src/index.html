@@ -22,8 +22,64 @@
     // This is for running app without ng serve
       { provide: APP_BASE_HREF, useValue: '/' },
       { provide: LocationStrategy, useClass: HashLocationStrategy }]
+
+
+    ======================= NOTE THAT THIS NO LONGER WORKS IN LATER VERSIONS OF ANGULAR ================= 
+
+    You need to run in 'electron'
+    <base href="/"> needs to be changed to <base href="">
+    No other changes are needed. Build in the normal way
+    or just do
+    npm run ng build -- --base-href=''
+
+    But now you have to write a new javascript file which is used by electron and call it 'index.js' 
+    It looks as follows:
+
+            const { app, BrowserWindow } = require('electron');
+            const path = require('path');
+
+            let mainWindow;
+
+            function createWindow() {
+              mainWindow = new BrowserWindow({
+                width: 1200,
+                height: 800,
+                webPreferences: {
+                  nodeIntegration: false,
+                  contextBridge: true
+                }
+              });
+
+              const targetPath = path.join(__dirname, 'dist/mount-washington-weather/browser/index.html');
+              console.log('Attempting to load local app from:', targetPath);
+
+              // Load the file natively
+              mainWindow.loadFile(targetPath).catch((err) => {
+                console.error('Failed to load index.html file path:', err);
+              });
+
+              mainWindow.webContents.openDevTools();
+
+              mainWindow.on('closed', () => { mainWindow = null; });
+            }
+
+            app.on('ready', createWindow);
+            app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+
+      Note the target path points to where the built html.index file resides
+      Then run
+      npx electron .
+      (If electron is not installed it will ask if you want to install it)
+
+      To make an exe file for someone else run
+      npx electron-packager . mount-washington-weather --platform=win32 --arch=x64 --electron-version=44.3.0 --out=dist/desktop-app --overwrite
+
+      To do that you need to know the version of electron which you can get by
+      npx electron -v
+      The exe will be located in the dist/desktop-app/mount-washington-weather-win32-x64/ directory
+
       -->
-  <base href="/">
+  <base href="">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
 </head>
