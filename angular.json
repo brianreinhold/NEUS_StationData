@@ -14,7 +14,7 @@
           "builder": "@angular/build:application",
           "options": {
             "outputPath": {
-              "base": "dist/mount-washington-weather"
+              "base": "dist/daily-station-data"
             },
             "index": "src/index.html",
             "polyfills": [
@@ -62,7 +62,7 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "StationWeather:build:production",
+              "buildTarget": "StationWeather:build:production"
             },
             "development": {
               "buildTarget": "StationWeather:build:development"

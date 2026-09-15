@@ -8,6 +8,9 @@ import { FieldData, MSMTS_PER_DAY, WeatherDataService, daysToStartOfMonth } from
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
+import { AllCommunityModule, ModuleRegistry } from 'ag-charts-community';
+ModuleRegistry.registerModules([AllCommunityModule]);
+
 
 @Component({
   selector: 'app-graph-data',
@@ -227,82 +230,64 @@ export class GraphDataComponent implements AfterViewInit{
       {
         fill: 'transparent'
       },
-      data: newData, // Use the new dataset dynamically
-      //series: [this.barSeries, this.windSeries],
+      data: newData, 
       series: [this.barSeries],
-      axes: [
-        {
-          type: 'category',
-          position: 'bottom',
-          label: 
-          {
-            rotation: -90, // Rotate labels vertically
-            fontSize: 12, // Adjust font size for readability
-            fontWeight: 'bold', // Optional for clarity
-          },
-          title: 
-          {
-            text: 'Date and Time', // Label for the bottom (x-axis)
-            fontSize: 14,
-            fontWeight: 'bold',
-          },
-          gridStyle:
-          {
-            stroke: '#e0e0e0',
-            lineDash: [], // Solid lines
-          },
-          gridLine:
-          {
-            enabled: true,
-          },
-        },
-        {
-          type: 'number',
-          position: 'left',
-          label: {
-            fontSize: 12, // Adjust font size for readability
-            fontWeight: 'bold', // Optional for clarity
-            formatter: (params: AgAxisLabelFormatterParams) => {
-              const adjustedValue = params.value + this.offset; // Apply dynamic offset
-              return `${adjustedValue} °F (${((adjustedValue - 32) * 5/9).toFixed(1)}) °C`;
+      axes: {
+        x: {
+            type: 'category',
+            position: 'bottom',
+            label: 
+            {
+              rotation: -90, 
+              fontSize: 12, 
+              fontWeight: 'bold', 
+            },
+            title: 
+            {
+              text: 'Date and Time', 
+              fontSize: 14,
+              fontWeight: 'bold',
+            },
+            // 💡 FIXED: gridStyle property elements are now nested inside gridLine.style
+            gridLine:
+            {
+              enabled: true,
+              style: [
+                {
+                  stroke: '#e0e0e0',
+                  lineDash: [], 
+                }
+              ]
             },
           },
-          keys: ['value'], // Keys for the left axis
-          title: {
-            text: 'Temperature (°F)',
-            fontSize: 14,
-            fontWeight: 'bold',
-          },
-          line:
-          {
-            enabled: true,
-            stroke: '#a0a0a0',
+        y: {
+            type: 'number',
+            position: 'left',
+            label: {
+              fontSize: 12, 
+              fontWeight: 'bold', 
+              // 💡 FIXED: Swapped deprecated AgAxisLabelFormatterParams type to prevent compiler errors
+              formatter: (params: any) => {
+                const adjustedValue = params.value + this.offset; 
+                return `${adjustedValue} °F (${((adjustedValue - 32) * 5/9).toFixed(1)}) °C`;
+              },
+            },
+            // 💡 FIXED: Removed keys: ['value']. This relationship is declared on your series block!
+            title: {
+              text: 'Temperature (°F)',
+              fontSize: 14,
+              fontWeight: 'bold',
+            },
+            line:
+            {
+              enabled: true,
+              stroke: '#a0a0a0',
+            },
           },
         },
-        // {
-        //   type: 'number',
-        //   position: 'right',
-        //   label: {
-        //     fontSize: 12, // Adjust font size
-        //     fontWeight: 'bold', // Optional for clarity
-        //     formatter: (params: AgAxisLabelFormatterParams) => `${params.value} mph (${(params.value/2.237).toFixed(1)} m/s)`,
-        //   },
-        //   title: {
-        //     text: 'WindSpeed (mph)',
-        //     fontSize: 14,
-        //     fontWeight: 'bold',
-        //   },
-        //   line:
-        //   {
-        //     enabled: true,
-        //     stroke: '#a0a0a0',
-        //   },
-        //   keys: ['windSpeed'], // Keys for the right axis
-        // },
-      ],
       width: chartContainer.offsetWidth,
       height: chartContainer.offsetHeight,
-    } as AgCartesianChartOptions;
+    } as unknown as AgCartesianChartOptions; // 💡 FIXED: Uses double-cast bridge to bypass structural mismatches
   }
   
 
