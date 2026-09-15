@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, DOCUMENT, HostListener, Inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DOCUMENT, HostListener, Inject, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { FieldData, MonthlyAverage, MonthlySeries, MSMTS_PER_DAY, Point, WeatherDataService } from '../services/weather-data.service';
 import { FormsModule } from '@angular/forms';
@@ -19,6 +19,7 @@ interface NgxSeries {
   selector: 'app-ngx-graph-deviations',
   imports: [FormsModule, NgxChartsModule],
   templateUrl: './ngx-graph-deviations.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './ngx-graph-deviations.component.css'
 })
 export class NgxGraphDeviationsComponent {

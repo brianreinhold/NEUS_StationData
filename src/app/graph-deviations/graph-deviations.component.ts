@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectorRef, Component, HostListener, Inject, DOCUMENT } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, HostListener, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 import { CubicCoefficients, FieldData, MonthlyAverage, MonthlySeries, MSMTS_PER_DAY, Point, QuadraticCoefficients, WeatherDataService } from '../services/weather-data.service';
 import { Router } from '@angular/router';
 import { AgChartsModule } from 'ag-charts-angular';
@@ -15,6 +15,7 @@ ModuleRegistry.registerModules([AllCommunityModule]);
   selector: 'app-graph-deviations',
   imports: [AgChartsModule, FormsModule],
   templateUrl: './graph-deviations.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './graph-deviations.component.css'
 })
 export class GraphDeviationsComponent implements AfterViewInit

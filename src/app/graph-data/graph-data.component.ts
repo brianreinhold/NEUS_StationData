@@ -1,4 +1,4 @@
-import { Component, Inject, HostListener, AfterViewInit, ChangeDetectorRef, DOCUMENT } from '@angular/core';
+import { Component, Inject, HostListener, AfterViewInit, ChangeDetectorRef, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 import { AgChartsModule } from 'ag-charts-angular';
 import { AgAxisLabelFormatterParams, AgBarSeriesOptions, AgBarSeriesTooltipRendererParams, AgCartesianChartOptions, 
           AgLineSeriesOptions, AgTooltipRendererResult} from 'ag-charts-community';
@@ -16,6 +16,7 @@ ModuleRegistry.registerModules([AllCommunityModule]);
   selector: 'app-graph-data',
   imports: [AgChartsModule, FormsModule],
   templateUrl: './graph-data.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './graph-data.component.css'
 })
 

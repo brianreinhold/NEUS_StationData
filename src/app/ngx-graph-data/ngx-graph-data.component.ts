@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, DOCUMENT, Inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DOCUMENT, Inject, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { FieldData, MSMTS_PER_DAY, WeatherDataService } from '../services/weather-data.service';
 import { FormsModule } from '@angular/forms';
@@ -12,6 +12,7 @@ import { M } from '@angular/cdk/keycodes';
   selector: 'app-ngx-graph-data',
   imports: [FormsModule, NgxChartsModule],
   templateUrl: './ngx-graph-data.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './ngx-graph-data.component.css'
 })
 export class NgxGraphDataComponent 
