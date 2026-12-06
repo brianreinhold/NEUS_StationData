@@ -10,7 +10,7 @@ import { WeatherDataService } from './services/weather-data.service';
   styleUrl: './app.component.css'
 })
 export class AppComponent {
-  title = 'Mount Washington Weather';
+  title = 'Daily Station Weather';
 
   constructor(private weatherData: WeatherDataService,
               private router: Router)

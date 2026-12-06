@@ -54,15 +54,16 @@ export class NgxGraphDataComponent
       { value: this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE, label: '90-year seasonal temperature cycle' },
      // { value: this.weatherDataService.PLOT_90_YEAR_SEASONAL_CYCLE_WIND, label: '90-year seasonal wind cycle' },
       { value: this.weatherDataService.ANOMALY_AMPLITUDES, label: 'Means, Anomaly amplitudes and durations' },
-      { value: this.weatherDataService.AG_CHARTS, label: 'View Display-only Charts (faster rendering)'}
+      { value: this.weatherDataService.AG_CHARTS, label: 'View Display-only Charts (faster rendering)'},
+      { value: this.weatherDataService.NEW_FILE, label: 'Select a new station'}
     ];
     this.chartData = [];
     this.lineData = [];
   }
 
   // On first opening app this will be hit and the data not loaded so the hourlyData.length will be 0
-  // When we return to the 'bar' charts sets from the line series set hourlyData.length will not be zero
-  // since the data from the file has been loaded.
+  // When we return to the 'bar' charts plots from the line series plots, hourlyData.length will not be zero
+  // since the data from the file has already been loaded.
   // When the hourlyData.length is zero the html will only display the option to load the file.
   ngAfterViewInit(): void 
   {
@@ -397,6 +398,11 @@ export class NgxGraphDataComponent
     if (selectedValue) 
     {
       console.log('Selected value:', selectedValue);
+      if (selectedValue === this.weatherDataService.NEW_FILE)
+      {
+        window.location.reload();
+        return
+      }
       if (selectedValue === this.weatherDataService.AG_CHARTS)
       {
         this.router.navigate(['/graph-data'])
