@@ -76,11 +76,11 @@ export class NgxGraphDeviationsComponent {
       //{ value: this.weatherDataService.PLOT_MONTHLY_MEAN_WINDS, label: 'Mean wind over time' },
       //{ value: this.weatherDataService.PLOT_N_YEAR_MONTHLY_MEAN_WINDS, label: 'N-year running mean wind over time' },
       //{ value: this.weatherDataService.PLOT_N_YEAR_VARIANCES_WINDS, label: 'N-year running mean wind variances over time' },
-      { value: this.weatherDataService.ANOMALY_DURATIONS_90YR, label: '90-year Anomaly Duration Distributions' },
+/*       { value: this.weatherDataService.ANOMALY_DURATIONS_90YR, label: '90-year Anomaly Duration Distributions' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_30YR, label: '30-year Anomaly Duration Distributions' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_SEASON_90YR, label: '90-year Anomaly Duration Distributions by season' },
       { value: this.weatherDataService.ANOMALY_DURATIONS_SEASON_30YR, label: '30-year Anomaly Duration Distributions by season' },
-      { value: this.weatherDataService.PLOT_SEASONAL_CYCLES, label: 'Seasonal temperature cycles' },
+      { value: this.weatherDataService.PLOT_SEASONAL_CYCLES, label: 'Seasonal temperature cycles' }, */
       //{ value: this.weatherDataService.PLOT_SEASONAL_CYCLES_WIND, label: 'Seasonal wind speed cycles' },
       { value: this.weatherDataService.RAW_DATA, label: 'Data plots' },
     ];
@@ -679,6 +679,8 @@ export class NgxGraphDeviationsComponent {
     const lineData: NgxSeries[] = [];
     const colorData: { name: string; value: string; enabled: boolean }[] = [];
 
+    console.log("Length of monthSeries " + monthSeries.length)
+
     for (let i: number = 0; i < count; i++) 
     {
       const label: string = labels[i];
@@ -688,11 +690,13 @@ export class NgxGraphDeviationsComponent {
       let sum: number = 0;
       let count: number = 0;
 
+      console.log("Length of monthSeries[i] for i " + i + " for month " + monthSeries[i].month + " is " + monthSeries[i].averages.length)
+
       for (let j: number = 0; j < monthSeries[i].averages.length; j++)
       {
         if (isNaN(monthSeries[i].averages[j].aveValue))
         {
-          console.log ("average value for month " + i + " for year " + monthSeries[i].averages[j].year + " is NaN (missing)");
+          //console.log ("average value for month " + i + " for year " + monthSeries[i].averages[j].year + " is NaN (missing)");
         }
         else
         {
@@ -702,6 +706,10 @@ export class NgxGraphDeviationsComponent {
 
       }
       if (count > 0) sum = sum / count;
+      if (count === 0)
+      {
+        console.log ("monthSeries[i] for i " + i + " is  zero")
+      }
       const series: NgxPoint[] = averages.map((avg: MonthlyAverage): NgxPoint => ({
         name: avg.year, // or new Date(avg.year) if using time scale
         value: isTemperature ? (isNaN(avg.aveValue) ? sum : avg.aveValue) : 0

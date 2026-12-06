@@ -160,6 +160,7 @@ export class WeatherDataService {
   readonly ANOMALY_DURATIONS_SEASON_90YR: string = 'anomalyLenSeason90';
   readonly ANOMALY_DURATIONS_SEASON_30YR: string = 'anomalyLenSeason30';
   readonly RAW_DATA: string = 'rawData';
+  readonly NEW_FILE: string = 'newFile';
 
   readonly RAW_DATA_WIND: string = 'rawDataWind';
   readonly PLOT_90_YEAR_SEASONAL_CYCLE_WIND: string = 'plot90cycleWind';
@@ -739,7 +740,20 @@ export class WeatherDataService {
     for (let i: number = 0; i < points.length; i++) 
     {
       const x: number = points[i].x;
-      const y: number = points[i].y;
+      let y: number = points[i].y;
+      if (isNaN(y))
+      {
+        console.log("Point.x,y at i = " + i + ": " + y + " is NaN");
+        if (i > 0)
+        {
+          y = points[i - 1].y
+        }
+        else
+        {
+          y = points[i + 1].y
+        }
+      }
+      console.log("Point.x,y at i = " + i + ": " + points[i].x + ", " + y)
       X.push([x * x * x, x * x, x, 1]);
       Y.push([y]);
     }
@@ -771,7 +785,18 @@ export class WeatherDataService {
     for (let i: number = 0; i < points.length; i++) 
     {
       const x: number = points[i].x;
-      const y: number = points[i].y;
+      let y: number = points[i].y;
+      if (isNaN(y))
+      {
+        if (i > 0)
+        {
+          y = points[i - 1].y
+        }
+        else
+        {
+          y = points[i + 1].y
+        }
+      }
       // Construct the design matrix with x^4, x^3, x^2, x, 1
       X.push([x * x * x * x, x * x * x, x * x, x, 1]);
       Y.push([y]);
@@ -916,6 +941,7 @@ export class WeatherDataService {
   getBestFitCoefficientsCubic(averages: MonthlyAverage[]): CubicCoefficients
   {
     let timeSeries: Point[] = [];
+    console.log("Best Fit cubic. Length of averages " + averages.length);
     for (let j: number = 0; j < averages.length; j++)
     {
       let timePoint: Point = {
@@ -925,9 +951,9 @@ export class WeatherDataService {
       timeSeries.push(timePoint);
     }
     let coeffs: CubicCoefficients = this.fitCubicLeastSquares(timeSeries);
-    //console.log("Length of time series: " + timeSeries.length);
-    //console.log("Coefficients a: " + coeffs.a + " b: " + coeffs.b + " c: " + coeffs.c);
-    //console.log("Coefficients a: " + coeffs.a + " b: " + coeffs.b + " c: " + coeffs.c + " d: " + coeffs.d);
+    console.log("Length of time series: " + timeSeries.length);
+    console.log("Coefficients a: " + coeffs.a + " b: " + coeffs.b + " c: " + coeffs.c);
+    console.log("Coefficients a: " + coeffs.a + " b: " + coeffs.b + " c: " + coeffs.c + " d: " + coeffs.d);
     return coeffs;
   }
 
@@ -1283,6 +1309,7 @@ export class WeatherDataService {
   computeAnnualAverage(): void
   {
     let monthlyAverages: MonthlyAverage[] = [];
+    console.log("Computing the Annual average");
     for (let year = 1935; year < 2025; year++)
     {
       let temperatureSum: number = 0;
@@ -1306,6 +1333,7 @@ export class WeatherDataService {
 
   computeNYearRunningMeans(noOfYears: number): void
   {
+    console.log("Computing the N year running means for " + noOfYears + " years");
     this.monthlyRunningMeanSeries = [];
     for (let month: number = this.JAN; month <= this.AUT; month++)
     {
@@ -1335,6 +1363,7 @@ export class WeatherDataService {
 
   computeAnnualRunningMean(noOfYears: number): void
   {
+    console.log("Computing the Annual running means for " + noOfYears + " years");
     let monthlyAverages: MonthlyAverage[] = [];
     for (let year = 1935; year < (2026 - noOfYears); year++)
     {
