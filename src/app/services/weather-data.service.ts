@@ -734,6 +734,37 @@ export class WeatherDataService {
   //============ Best fit cubic equation to time series data
   fitCubicLeastSquares(points: Point[]): CubicCoefficients 
   {
+    const validPoints = points.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
+
+    if (validPoints.length < 5) {
+      throw new Error("At least 5 valid points are required for a quartic fit.");
+    }
+
+    const X: number[][] = [];
+    const Y: number[][] = [];
+
+    for (const p of validPoints) {
+      const x2 = p.x * p.x;
+      X.push([x2 * x2, x2 * p.x, x2, p.x, 1]);
+      Y.push([p.y]);
+    }
+
+    const XT: number[][] = this.transpose(X);
+    const XT_X: number[][] = this.multiplyMatrix(XT, X);
+    const XT_Y: number[][] = this.multiplyMatrix(XT, Y);
+    const XT_X_inv: number[][] = this.invertMatrix(XT_X);
+    const coeffsMatrix: number[][] = this.multiplyMatrix(XT_X_inv, XT_Y);
+
+    return {
+      a: coeffsMatrix[0][0],
+      b: coeffsMatrix[1][0],
+      c: coeffsMatrix[2][0],
+      d: coeffsMatrix[3][0]
+    };
+  }
+
+  fitCubicLeastSquaresOld(points: Point[]): CubicCoefficients 
+  {
     const X: number[][] = [];
     const Y: number[][] = [];
 
@@ -773,7 +804,41 @@ export class WeatherDataService {
   }
 
 // ============ Best fit quartic equation to time series data
-  fitQuarticLeastSquares(points: Point[]): QuarticCoefficients {
+  fitQuarticLeastSquares(points: Point[]): QuarticCoefficients
+  {
+    const validPoints = points.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
+
+    if (validPoints.length < 5) {
+      throw new Error("At least 5 valid points are required for a quartic fit.");
+    }
+
+    const X: number[][] = [];
+    const Y: number[][] = [];
+
+    for (const p of validPoints) {
+      const x2 = p.x * p.x;
+      X.push([x2 * x2, x2 * p.x, x2, p.x, 1]);
+      Y.push([p.y]);
+    }
+
+    const XT = this.transpose(X);
+    const XT_X = this.multiplyMatrix(XT, X);
+    const XT_Y = this.multiplyMatrix(XT, Y);
+    const XT_X_inv = this.invertMatrix(XT_X);
+    const coeffs = this.multiplyMatrix(XT_X_inv, XT_Y);
+
+    return {
+      a: coeffs[0][0],
+      b: coeffs[1][0],
+      c: coeffs[2][0],
+      d: coeffs[3][0],
+      e: coeffs[4][0]
+    };
+  }
+
+
+
+  fitQuarticLeastSquaresOld(points: Point[]): QuarticCoefficients {
     if (points.length < 5) 
     {
       throw new Error("At least 5 points are required for a quartic fit.");
