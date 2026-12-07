@@ -732,12 +732,12 @@ export class WeatherDataService {
   }
 
   //============ Best fit cubic equation to time series data
-  fitCubicLeastSquares(points: Point[]): CubicCoefficients 
+   fitCubicLeastSquares(points: Point[]): CubicCoefficients 
   {
     const validPoints = points.filter(p => Number.isFinite(p.x) && Number.isFinite(p.y));
 
-    if (validPoints.length < 5) {
-      throw new Error("At least 5 valid points are required for a quartic fit.");
+    if (validPoints.length < 4) {
+      throw new Error("At least 4 valid points are required for a cubic fit.");
     }
 
     const X: number[][] = [];
@@ -745,7 +745,7 @@ export class WeatherDataService {
 
     for (const p of validPoints) {
       const x2 = p.x * p.x;
-      X.push([x2 * x2, x2 * p.x, x2, p.x, 1]);
+      X.push([x2 * p.x, x2, p.x,  1]);
       Y.push([p.y]);
     }
 
