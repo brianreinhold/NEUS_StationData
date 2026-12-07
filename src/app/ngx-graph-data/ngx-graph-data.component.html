@@ -5,6 +5,16 @@
       <button class="custom-button" (click)="triggerFileInput()">Load File</button>
       <span class="file-name">No file chosen</span>
       <input id="fileInput" type="file" (change)="onFileSelected($event)" class="hidden-input" />
+      <label for="demoSelect" class="custom-label">Or load demo station</label>
+      <select id="demoSelect" class="custom-button" (change)="onDemoSelected($event)">
+        <option value="">-- Choose a demo --</option>
+        <option value="demos/Station BLUE HILL MA.csv">Station BLUE HILL, MA (Demo)</option>
+        <option value="demos/station MWO NH.csv">Station Mount Washington, NH (Demo)</option>
+        <option value="demos/Station ITHACA CORNELL UNIV NY.csv">Station ITHACA CORNELL UNIV, NY (Demo)</option>
+        <option value="demos/Station NY CITY CENTRAL PARK NY.csv">Station NY CITY CENTRAL PARK, NY (Demo)</option>
+        <option value="demos/Station Hohenpeißenberg_Germany.csv">Station Hohenpeißenberg, Germany (Demo)</option>
+        <option value="demos/Reanalysis ITHICA CORNELL NY.csv">ECMWF Reanalysis for ITHICA CORNELL NY (Demo)</option>
+      </select>
       <form>
         <p>Detrend Data?</p>
         <input type="radio" id="yes" name="detrend" value="yes" [(ngModel)] = "detrend">

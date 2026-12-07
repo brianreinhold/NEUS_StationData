@@ -34,6 +34,7 @@ export class NgxGraphDataComponent
   chartVisible = true;
   detrend: string = "yes";
   usemean: string = 'yes';
+  selectedFileName: string = 'No file chosen';
 
   // yScaleMin: number = -50;
   // yScaleMax: number = 75;
@@ -81,7 +82,7 @@ export class NgxGraphDataComponent
   }
 
   // Here we load the data from the file.
-  async onFileSelected(event: Event): Promise<void> 
+/*   async onFileSelected(event: Event): Promise<void> 
   {
     const input = event.target as HTMLInputElement;
     if (input.files?.length) 
@@ -122,6 +123,77 @@ export class NgxGraphDataComponent
     {
       alert('No file selected.');
     }
+  } */
+
+  async onFileSelected(event: Event): Promise<void> 
+  {
+    const input = event.target as HTMLInputElement;
+    if (input.files?.length) 
+      {
+      const file = input.files[0];
+
+      if (file !== undefined && file.name.toLowerCase().endsWith('.csv')) 
+      {
+        await this.processWeatherFile(file);
+      } 
+      else 
+      {
+        alert('Please select the correct file in csv format.');
+      }
+    } 
+    else 
+    {
+      alert('No file selected.');
+    }
+  }
+
+  async onDemoSelected(event: Event): Promise<void> 
+  {
+    const select = event.target as HTMLSelectElement;
+    const demoPath = select.value; // e.g., 'demos/station1.csv' (no leading slash)
+    if (!demoPath) return;
+
+    try 
+    {
+      const response = await fetch(demoPath);
+      if (!response.ok) 
+      {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const blob = await response.blob();
+      const fileName = demoPath.split('/').pop() || 'demo.csv';
+      const file = new File([blob], fileName, { type: 'text/csv' });
+
+      await this.processWeatherFile(file);
+    } 
+    catch (err) 
+    {
+      console.error('Failed to load demo CSV:', err);
+      alert('Could not load the selected demo file.');
+    }
+  }
+
+  private async processWeatherFile(file: File): Promise<void> 
+  {
+    this.selectedFileName = file.name;
+
+    if (this.usemean !== 'yes') 
+    {
+      this.weatherDataService.useMaxMin = true;
+    }
+
+    await this.weatherDataService.loadCSVFileFromUserSelection(file);
+    console.log('Weather data loaded into tempField');
+
+    this.weatherDataService.addSeasons();
+    console.log('Detrend selection: ' + this.detrend);
+
+    if (this.detrend === 'yes') 
+    {
+      this.weatherDataService.detrended = true;
+      this.weatherDataService.detrendRawData();
+    }
+    this.displayData();
   }
 
   displayData(): void
